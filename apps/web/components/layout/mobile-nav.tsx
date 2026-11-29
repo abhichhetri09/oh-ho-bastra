@@ -44,7 +44,8 @@ export function MobileNav({ categories }: { categories: NavCategory[] }) {
   const active = useActiveNav(categories);
   // The current section, underlined like the desktop header's.
   const mark = (section: string) =>
-    active === section && "underline decoration-1 underline-offset-[0.2em]";
+    active === section &&
+    "text-clay underline decoration-primary decoration-2 underline-offset-[0.2em]";
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -83,20 +84,20 @@ export function MobileNav({ categories }: { categories: NavCategory[] }) {
               >
                 <AccordionTrigger
                   className={cn(
-                    "py-2 font-serif text-2xl font-normal hover:no-underline",
+                    "py-2 font-serif text-2xl font-normal transition-colors hover:text-clay hover:no-underline data-panel-open:text-clay",
                     mark(category.slug),
                   )}
                 >
                   {category.name}
                 </AccordionTrigger>
                 <AccordionContent>
-                  <ul className="space-y-3 border-l border-border pl-4">
+                  <ul className="space-y-3 border-l-2 border-primary pl-4">
                     {category.children.map((child) => (
                       <li key={child.slug}>
                         <Link
                           href={`/categories/${child.slug}`}
                           onClick={close}
-                          className="text-base"
+                          className="text-base transition-colors hover:text-clay"
                         >
                           {child.name}
                         </Link>
@@ -106,7 +107,7 @@ export function MobileNav({ categories }: { categories: NavCategory[] }) {
                       <Link
                         href={`/categories/${category.slug}`}
                         onClick={close}
-                        className="text-sm text-muted-foreground"
+                        className="text-sm text-clay"
                       >
                         Shop all {category.name.toLowerCase()}
                       </Link>

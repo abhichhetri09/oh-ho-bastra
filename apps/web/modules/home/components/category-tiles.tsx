@@ -1,49 +1,39 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightIcon } from "@phosphor-icons/react/ssr";
 import { Stagger, StaggerItem } from "@/components/motion/reveal";
 import { site } from "@/lib/site";
+import { AccentWord } from "./brand-sections";
 import type { Collection } from "@/modules/catalog/api";
 
 /**
- * Up to three ways into the shop, from the store's own categories: a dark
- * photo tile each (the newest product's photo), the name and its
- * subcategories (or how many pieces) over the shaded left side, and an
- * accent arrow. Slanted where the theme sets --slant (Volt). Phones scroll them
- * sideways, a card and a peek at a time.
+ * Up to six square photo tiles into the store's categories: big rounded
+ * corners and a soft drop shadow, a grey wash with a dark glow in the
+ * middle, and the name centred over it in italic caps. Two a row on
+ * phones; three a row on desktop, centred, so five sit as three and two.
  */
 export function CategoryTiles({ collections }: { collections: Collection[] }) {
   return (
-    <Stagger className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-      {collections.slice(0, 3).map((tile, i) => (
-        <StaggerItem
-          key={tile.slug}
-          className="w-[78%] shrink-0 snap-start sm:w-auto"
-        >
+    <Stagger className="mx-auto flex max-w-[1100px] flex-wrap justify-center">
+      {collections.slice(0, 6).map((tile, i) => (
+        <StaggerItem key={tile.slug} className="w-1/2 p-1.5 md:w-1/3 md:p-3">
           <Link
             href={`/categories/${tile.slug}`}
-            className="slant group relative block aspect-8/5 overflow-hidden rounded-media border border-border bg-surface outline-offset-[-6px] focus-visible:outline-2 focus-visible:outline-ring"
+            className="group relative block aspect-square overflow-hidden rounded-[20px] bg-surface shadow-[0_10px_28px_rgba(0,0,0,0.18)] outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring md:rounded-[32px]"
           >
             <Image
-              src={tile.image ?? site.tileImages[i]!}
+              src={tile.image ?? site.tileImages[i % site.tileImages.length]!}
               alt=""
               fill
-              sizes="(min-width: 640px) 33vw, 80vw"
-              className="object-cover object-right transition-transform duration-[1600ms] ease-out-expo group-hover:scale-[1.05]"
+              sizes="(min-width: 768px) 360px, 50vw"
+              className="object-cover transition-transform duration-[1200ms] ease-out-expo group-hover:scale-[1.04]"
             />
-            <div className="absolute inset-0 bg-linear-to-r from-[oklch(0.12_0_0/0.9)] via-[oklch(0.12_0_0/0.45)] to-transparent" />
-            {/* Fixed light text: the photo is always shaded dark here. */}
-            <div className="absolute inset-y-0 left-0 flex flex-col justify-center gap-2 py-5 pr-4 pl-[calc(1.25rem+var(--slant,0px))] text-[oklch(0.98_0_0)]">
-              <h3 className="display text-3xl lg:text-4xl">{tile.name}</h3>
-              <p className="max-w-[11rem] text-sm leading-snug opacity-85">
-                {tile.children.length > 0
-                  ? tile.children.map((c) => c.name).join(" · ")
-                  : `${tile.total} ${tile.total === 1 ? "piece" : "pieces"}`}
-              </p>
-              <span className="mt-2 flex size-8 items-center justify-center rounded-control bg-primary text-primary-foreground transition-transform duration-300 group-hover:translate-x-1">
-                <ArrowRightIcon className="size-4" />
+            {/* Grey wash, plus a dark glow behind the name. */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_38%_at_50%_50%,rgba(0,0,0,0.5)_0%,rgba(0,0,0,0.22)_45%,rgba(0,0,0,0)_75%),rgba(40,40,40,0.28)]" />
+            <h3 className="display absolute inset-0 flex items-center justify-center px-3 text-center text-lg text-white uppercase italic [text-shadow:0_2px_16px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.6)] sm:text-2xl md:text-3xl">
+              <span>
+                <AccentWord text={tile.name} />
               </span>
-            </div>
+            </h3>
           </Link>
         </StaggerItem>
       ))}

@@ -42,7 +42,8 @@ export const site = {
     body: "Heavyweight cotton tees, custom printing and streetwear essentials.",
     cta: { label: "Shop all", href: "/shop" },
     image: `${IMG}/hero-model.jpg`,
-    imageAlt: "A man in sunglasses and an oversized black OH : HO !! Bastra tee against a sunlit concrete wall",
+    imageAlt:
+      "A man in sunglasses and an oversized black OH : HO !! Bastra tee against a sunlit concrete wall",
   },
   // The category tiles come from the store's own categories (the three
   // biggest with products); these photos stand in for one without any.
@@ -51,7 +52,48 @@ export const site = {
     `${IMG}/custom-text.jpg`,
     `${IMG}/black-mint-folded.jpg`,
   ],
-  picks: { title: "Editor's picks", href: "/shop?featured=true" },
+  picks: {
+    title: "Best sellers",
+    subtitle: "The pieces everyone is wearing.",
+    href: "/shop?featured=true",
+  },
+  newest: {
+    title: "New arrivals",
+    subtitle: "Fresh off the press.",
+    href: "/shop",
+  },
+  categories: { title: "Shop by category" },
+  // The scrolling brand strip between sections.
+  marquee: ["OH : HO !! Bastra", "Not for everyone"],
+  // Four numbered promises (the "standard" section).
+  standard: {
+    title: "The Bastra standard",
+    items: [
+      {
+        title: "Boxy fit",
+        body: "Dropped shoulders and a wide, cropped body that hangs right.",
+      },
+      {
+        title: "Heavyweight cotton",
+        body: "Dense, soft cotton that keeps its shape wash after wash.",
+      },
+      {
+        title: "Art first",
+        body: "Every print starts as a drawing, not a template.",
+      },
+      {
+        title: "Zero risk",
+        body: "30-day returns on plain tees. Wear it, then decide.",
+      },
+    ],
+  },
+  story: {
+    eyebrow: "Our story",
+    title: ["Built different.", "Worn loud."],
+    body: "We started with one heavyweight tee and an opinion about how it should fit. Everything since is the same idea: good cotton, honest prints, and pieces made for people who'd rather stand out than blend in.",
+    cta: { label: "Shop all", href: "/shop" },
+    image: `${IMG}/black-mint-folded.jpg`,
+  },
   shippingCopy: (shipping: ShippingRule) =>
     `${shippingSentence(shipping)} Orders ship in two to four working days. Plain tees can be returned within 30 days of delivery (return postage is yours); custom prints are made for you and can't be returned unless faulty.`,
   authImage: `${IMG}/white-hanger.jpg`,

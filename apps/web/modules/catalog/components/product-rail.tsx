@@ -165,7 +165,14 @@ export function ProductRail({
             key={product.id}
             className="carousel-item w-[72%] shrink-0 snap-start sm:w-[42%] md:w-[31%] xl:w-[27%]"
           >
-            <ProductCard product={product} index={i} />
+            {/* Its own wrapper: carousel-item already runs a
+                scroll-driven animation on the slide. */}
+            <div
+              className="animate-rail-in"
+              style={{ "--i": i } as React.CSSProperties}
+            >
+              <ProductCard product={product} index={i} />
+            </div>
           </div>
         ))}
       </div>

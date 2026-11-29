@@ -78,7 +78,7 @@ export function HeaderShell({ categories }: { categories: NavCategory[] }) {
 }
 
 const navLink =
-  "relative flex h-16 items-center px-3 text-[0.8125rem] outline-none transition-colors hover:text-foreground focus-visible:text-foreground after:absolute after:inset-x-3 after:bottom-[18px] after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-500 after:ease-out-expo hover:after:scale-x-100 data-popup-open:after:scale-x-100 aria-[current=page]:text-foreground aria-[current=page]:after:scale-x-100";
+  "relative flex h-16 items-center px-3 text-[0.8125rem] outline-none transition-colors duration-300 hover:text-clay focus-visible:text-clay after:absolute after:inset-x-3 after:bottom-[16px] after:h-0.5 after:origin-left after:scale-x-0 after:bg-primary after:transition-transform after:duration-500 after:ease-out-expo hover:after:scale-x-100 data-popup-open:text-clay data-popup-open:after:scale-x-100 aria-[current=page]:text-clay aria-[current=page]:after:scale-x-100";
 
 function DesktopNav({
   categories,
@@ -109,7 +109,7 @@ function DesktopNav({
         {categories.map((category) => (
           <NavigationMenu.Item key={category.slug}>
             <NavigationMenu.Trigger
-              className={cn(navLink, "data-popup-open:text-foreground")}
+              className={navLink}
               // Clicking the trigger goes to the category; hover opens the panel.
               render={
                 <Link
@@ -168,7 +168,7 @@ function MegaPanel({ category }: { category: NavCategory }) {
   return (
     <div className="container-page grid grid-cols-[1fr_1fr_minmax(0,22rem)] gap-12 py-10">
       <div>
-        <p className="eyebrow mb-5">{category.name}</p>
+        <p className="eyebrow mb-5 text-clay">{category.name}</p>
         <ul className="space-y-1.5">
           {category.children.map((child, i) => (
             <li
@@ -178,7 +178,7 @@ function MegaPanel({ category }: { category: NavCategory }) {
             >
               <NavigationMenu.Link
                 render={<Link href={`/categories/${child.slug}`} />}
-                className="link-underline font-serif text-3xl leading-tight outline-none focus-visible:text-clay"
+                className="link-underline font-serif text-3xl leading-tight transition-colors duration-300 outline-none hover:text-clay focus-visible:text-clay"
               >
                 {child.name}
               </NavigationMenu.Link>
@@ -187,7 +187,7 @@ function MegaPanel({ category }: { category: NavCategory }) {
           <li className="pt-4">
             <NavigationMenu.Link
               render={<Link href={base} />}
-              className="group inline-flex items-center gap-2 text-[0.8125rem] outline-none focus-visible:underline"
+              className="group inline-flex items-center gap-2 text-[0.8125rem] text-clay outline-none focus-visible:underline"
             >
               Shop all {category.name.toLowerCase()}
               <ArrowRightIcon className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
@@ -197,13 +197,13 @@ function MegaPanel({ category }: { category: NavCategory }) {
       </div>
 
       <div>
-        <p className="eyebrow mb-5">Discover</p>
+        <p className="eyebrow mb-5 text-clay">Discover</p>
         <ul className="space-y-3 text-[0.8125rem]">
           {quickLinks.map((link) => (
             <li key={link.label}>
               <NavigationMenu.Link
                 render={<Link href={link.href} />}
-                className="link-underline text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
+                className="link-underline text-muted-foreground transition-colors duration-300 outline-none hover:text-clay focus-visible:text-clay"
               >
                 {link.label}
               </NavigationMenu.Link>

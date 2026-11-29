@@ -61,7 +61,10 @@ export async function SiteFooter() {
   ];
 
   return (
-    <footer data-site-footer className="mt-24 border-t border-border bg-secondary/40">
+    <footer
+      data-site-footer
+      className="mt-24 border-t border-border bg-secondary/40"
+    >
       <Reveal className="container-page grid grid-cols-3 gap-x-4 gap-y-12 py-16 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-12">
         <div className="col-span-3 max-w-sm space-y-4 md:col-span-1">
           <p className="display text-3xl">{site.tagline}.</p>
@@ -75,7 +78,7 @@ export async function SiteFooter() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
-                    className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+                    className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors duration-300 hover:border-primary hover:bg-primary hover:text-primary-foreground"
                   >
                     <Icon className="size-4" />
                   </a>
@@ -90,7 +93,10 @@ export async function SiteFooter() {
             <ul className="space-y-2.5 text-[0.8125rem]">
               {column.links.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="link-underline">
+                  <Link
+                    href={link.href}
+                    className="link-underline transition-colors duration-300 hover:text-clay"
+                  >
                     {link.label}
                   </Link>
                 </li>
