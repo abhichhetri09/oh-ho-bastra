@@ -32,32 +32,38 @@ export async function getBlank(db: Queryable, id: string): Promise<Blank | null>
   return (rows[0] as Blank | undefined) ?? null;
 }
 
-export const createBlankSql = "INSERT INTO blanks (name, stock, price) VALUES ($1, $2, $3)\nRETURNING id, name, stock, created_at, updated_at, garment, options, price";
+// A blank on its own, or one colour and size of a garment (its options set).
+export const createBlankSql = "INSERT INTO blanks (name, stock, price, garment, options)\nVALUES (\n    $1, $2, $3, $4,\n    COALESCE($5::jsonb, '[]'::jsonb)\n)\nRETURNING id, name, stock, created_at, updated_at, garment, options, price";
 
 export interface CreateBlankParams {
   name: string;
   stock: number;
   price: number | null;
+  garment: string | null;
+  options: unknown;
 }
 
 export async function createBlank(db: Queryable, p: CreateBlankParams): Promise<Blank | null> {
-  const { rows } = await db.query(createBlankSql, [p["name"], p["stock"], p["price"]]);
+  const { rows } = await db.query(createBlankSql, [p["name"], p["stock"], p["price"], p["garment"], p["options"]]);
   return (rows[0] as Blank | undefined) ?? null;
 }
 
 // The name, the counted stock (an absolute value; the variants on it take
-// the count) and the usual price.
-export const updateBlankSql = "UPDATE blanks SET name = $1, stock = $2, price = $3, updated_at = now()\nWHERE id = $4\nRETURNING id, name, stock, created_at, updated_at, garment, options, price";
+// the count), the usual price, and the garment it belongs to (with its
+// options) or none.
+export const updateBlankSql = "UPDATE blanks SET\n    name = $1, stock = $2, price = $3,\n    garment = $4,\n    options = COALESCE($5::jsonb, '[]'::jsonb),\n    updated_at = now()\nWHERE id = $6\nRETURNING id, name, stock, created_at, updated_at, garment, options, price";
 
 export interface UpdateBlankParams {
   name: string;
   stock: number;
   price: number | null;
+  garment: string | null;
+  options: unknown;
   id: string;
 }
 
 export async function updateBlank(db: Queryable, p: UpdateBlankParams): Promise<Blank | null> {
-  const { rows } = await db.query(updateBlankSql, [p["name"], p["stock"], p["price"], p["id"]]);
+  const { rows } = await db.query(updateBlankSql, [p["name"], p["stock"], p["price"], p["garment"], p["options"], p["id"]]);
   return (rows[0] as Blank | undefined) ?? null;
 }
 

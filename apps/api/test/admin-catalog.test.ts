@@ -23,6 +23,8 @@ beforeEach(async () => {
     name: "Black tee",
     stock: 10,
     price: null,
+    garment: null,
+    options: null,
   }))!.id;
   admin = (await signIn(db, cfg, "admin")).cookie;
   categoryId = (await createCategory(db, { name: "Tees", slug: "tees" }))!.id;

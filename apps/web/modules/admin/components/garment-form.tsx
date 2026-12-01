@@ -1,29 +1,83 @@
 "use client";
 
 import { useState } from "react";
-import { PlusIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@phosphor-icons/react";
 import { combinations, GarmentBodySchema, type GarmentBody } from "@repo/types";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminSaveGarment } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
-import { toCents } from "@/lib/money";
+import { fromCents, toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
 import { useAdminAttributes } from "../queries";
 
+/** An existing garment to edit: its name, picked values and price. */
+export type GarmentDraft = {
+  garment: string;
+  // option list name → the values it comes in
+  picked: Record<string, string[]>;
+  price: number | null;
+  // its blanks' option values, joined with "|", to tell new ones apart
+  existing: string[];
+};
+
 /**
- * Makes a garment's blanks in one go: a name, the colours and sizes it comes
- * in, a price and a starting count give one blank per combination.
+ * Makes a garment's blanks in one go, or adds colours and sizes to one:
+ * one blank per combination of the values picked. Blanks it already has
+ * keep their stock; the price is set on all of them.
  */
-export function GarmentForm() {
+export function GarmentDialog({
+  open,
+  onClose,
+  editing,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** An existing garment, to add colours and sizes and set its price. */
+  editing?: GarmentDraft | null;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto p-6 sm:max-w-xl">
+        {/* Keyed so each opening starts from its garment (or blank). */}
+        {open && (
+          <GarmentForm
+            key={editing?.garment ?? "new"}
+            editing={editing ?? null}
+            onDone={onClose}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GarmentForm({
+  editing,
+  onDone,
+}: {
+  editing: GarmentDraft | null;
+  onDone: () => void;
+}) {
   const lists = useAdminAttributes();
-  const [garment, setGarment] = useState("");
-  // attribute name → the values picked, in the list's order
-  const [picked, setPicked] = useState<Record<string, string[]>>({});
-  const [price, setPrice] = useState("");
+  const [garment, setGarment] = useState(editing?.garment ?? "");
+  const [picked, setPicked] = useState<Record<string, string[]>>(
+    editing?.picked ?? {},
+  );
+  const [price, setPrice] = useState(
+    editing?.price ? fromCents(editing.price) : "",
+  );
   const [stock, setStock] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -35,17 +89,18 @@ export function GarmentForm() {
     success: (blanks, b) => `${b.garment}: ${blanks.length} blanks saved`,
     failure: "Couldn't save the garment.",
     quietOnFieldErrors: true,
-    invalidate: [adminKeys.blanks()],
-    onSuccess: () => {
-      setGarment("");
-      setPicked({});
-      setPrice("");
-      setStock("");
-    },
+    invalidate: [adminKeys.blanks(), adminKeys.garments()],
+    onSuccess: onDone,
   });
 
   if (!lists.data) {
-    return lists.isError ? null : <Skeleton className="h-48" />;
+    return lists.isError ? (
+      <p className="text-sm text-muted-foreground">
+        The option lists couldn&apos;t load.
+      </p>
+    ) : (
+      <Skeleton className="h-72" />
+    );
   }
 
   const options = lists.data
@@ -57,9 +112,11 @@ export function GarmentForm() {
         .filter((v) => picked[a.name]?.includes(v)),
     }))
     .filter((o) => o.values.length > 0);
-  const count =
-    options.length === 0 ? 0 : options.reduce((n, o) => n * o.values.length, 1);
-  const example = combinations(options.map((o) => o.values))[0];
+  const combos =
+    options.length === 0 ? [] : combinations(options.map((o) => o.values));
+  const name = garment.trim() || "Garment";
+  const existing = new Set(editing?.existing ?? []);
+  const added = combos.filter((c) => !existing.has(c.join("|"))).length;
 
   function toggle(list: string, value: string) {
     setPicked((p) => {
@@ -79,21 +136,21 @@ export function GarmentForm() {
     const parsed = GarmentBodySchema.safeParse({
       garment,
       options,
-      price: toCents(price) ?? NaN,
+      price: toCents(price.replace(",", ".")) ?? NaN,
       stock: stock.trim() === "" ? 0 : Number(stock),
     });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       setError(
         issue?.path[0] === "garment"
-          ? "Give the garment a name."
+          ? "Give it a name, like Classic tee."
           : issue?.path[0] === "options"
             ? issue.message.startsWith("At most")
               ? issue.message
-              : "Pick at least one colour or size."
+              : "Tick at least one colour or size."
             : issue?.path[0] === "price"
               ? "Give a price, like 25.00."
-              : "The starting stock must be 0 to 10,000.",
+              : "How many you have must be a number from 0 to 10,000.",
       );
       return;
     }
@@ -106,111 +163,220 @@ export function GarmentForm() {
   }
 
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      className="space-y-5 rounded-panel border border-border p-5"
-    >
-      <div>
-        <h2 className="font-serif text-xl">Add a garment</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pick the colours and sizes it comes in. One blank is made for each
-          combination, ready to make a print&apos;s variants from in one click.
-        </p>
-      </div>
+    <form onSubmit={submit} noValidate className="space-y-6">
+      <DialogHeader>
+        <DialogTitle className="font-serif text-2xl font-normal">
+          {editing ? `Edit ${editing.garment}` : "New garment"}
+        </DialogTitle>
+        <DialogDescription className="text-sm">
+          {editing
+            ? "Tick any new colours or sizes, or change the price. What's already here keeps its stock count."
+            : "The plain piece you print on, like a t-shirt. Tick every colour and size you keep, and we'll list each one so you can track its stock."}
+        </DialogDescription>
+      </DialogHeader>
 
-      <Input
-        value={garment}
-        onChange={(e) => {
-          setGarment(e.target.value);
-          setError(null);
-        }}
-        placeholder="Garment name, like Classic tee"
-        aria-label="Garment name"
-        maxLength={60}
-        className="h-10"
-      />
-
-      {lists.data.map((list) => (
-        <fieldset key={list.id} className="space-y-2">
-          <legend className="eyebrow mb-2">{list.name}</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {list.values.map((v) => {
-              const on = picked[list.name]?.includes(v.value) ?? false;
-              return (
-                <button
-                  key={v.value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggle(list.name, v.value)}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-[0.8125rem] transition-colors",
-                    on
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border hover:border-foreground/40",
-                  )}
-                >
-                  {v.hex && (
-                    <span
-                      aria-hidden
-                      className="size-3 rounded-full ring-1 ring-foreground/20"
-                      style={{ backgroundColor: v.hex }}
-                    />
-                  )}
-                  {v.value}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
-
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          value={price}
-          inputMode="decimal"
-          onChange={(e) => {
-            setPrice(e.target.value.replace(/[^\d.,]/g, ""));
-            setError(null);
-          }}
-          placeholder="Price (€)"
-          aria-label="Price of a print on it"
-          className="h-10 sm:w-36"
-        />
-        <Input
-          value={stock}
-          inputMode="numeric"
-          onChange={(e) => {
-            setStock(e.target.value.replace(/\D/g, "").slice(0, 5));
-            setError(null);
-          }}
-          placeholder="Stock each"
-          aria-label="Starting stock of each blank"
-          className="h-10 sm:w-36"
-        />
-        <Button
-          type="submit"
-          className="h-10 sm:ml-auto"
-          disabled={save.isPending || count === 0}
+      {!editing && (
+        <Labelled
+          label="What is it called?"
+          hint="Like Classic tee or Heavy hoodie."
         >
-          <PlusIcon data-icon="inline-start" />
-          {save.isPending
-            ? "Saving…"
-            : count > 0
-              ? `Make ${count} blank${count === 1 ? "" : "s"}`
-              : "Make blanks"}
-        </Button>
+          <Input
+            value={garment}
+            onChange={(e) => {
+              setGarment(e.target.value);
+              setError(null);
+            }}
+            placeholder="Classic tee"
+            maxLength={60}
+            autoFocus
+            className="h-10"
+          />
+        </Labelled>
+      )}
+
+      {lists.data.length === 0 ? (
+        <p className="rounded-panel bg-muted px-4 py-3 text-sm text-muted-foreground">
+          First add your colours and sizes under Catalog → Attributes, then come
+          back here.
+        </p>
+      ) : (
+        lists.data.map((list) => {
+          const chosen = picked[list.name] ?? [];
+          const all = chosen.length === list.values.length;
+          return (
+            <fieldset key={list.id} className="space-y-2.5">
+              <div className="flex items-baseline justify-between">
+                <legend className="text-sm font-medium">
+                  {list.name}
+                  {chosen.length > 0 && (
+                    <span className="ml-2 font-normal text-muted-foreground tabular-nums">
+                      {chosen.length} of {list.values.length}
+                    </span>
+                  )}
+                </legend>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicked((p) => ({
+                      ...p,
+                      [list.name]: all ? [] : list.values.map((v) => v.value),
+                    }));
+                    setError(null);
+                  }}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {all ? "Clear" : "Select all"}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {list.values.map((v) => {
+                  const on = chosen.includes(v.value);
+                  return (
+                    <button
+                      key={v.value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggle(list.name, v.value)}
+                      className={cn(
+                        "inline-flex h-9 items-center gap-2 rounded-control border px-3 text-[0.8125rem] transition-[color,background-color,border-color] duration-150",
+                        on
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border bg-background hover:border-foreground/40",
+                      )}
+                    >
+                      {v.hex ? (
+                        <span
+                          aria-hidden
+                          className="size-3.5 rounded-full ring-1 ring-foreground/20"
+                          style={{ backgroundColor: v.hex }}
+                        />
+                      ) : (
+                        on && <CheckIcon aria-hidden className="size-3.5" />
+                      )}
+                      {v.value}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          );
+        })
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Labelled
+          label="Selling price (€)"
+          hint="What you charge for one printed. You can change it per product later."
+        >
+          <Input
+            value={price}
+            inputMode="decimal"
+            onChange={(e) => {
+              setPrice(e.target.value.replace(/[^\d.,]/g, ""));
+              setError(null);
+            }}
+            placeholder="25.00"
+            className="h-10"
+          />
+        </Labelled>
+        <Labelled
+          label={
+            editing ? "How many of each new one" : "How many of each you have"
+          }
+          hint="Per colour and size. Leave 0 and fill in counts later."
+        >
+          <Input
+            value={stock}
+            inputMode="numeric"
+            onChange={(e) => {
+              setStock(e.target.value.replace(/\D/g, "").slice(0, 5));
+              setError(null);
+            }}
+            placeholder="0"
+            className="h-10"
+          />
+        </Labelled>
       </div>
 
-      {count > 0 && example && !error && (
-        <p className="text-xs text-muted-foreground">
-          Named like &ldquo;
-          {[garment.trim() || "Garment", ...example].join(", ")}
-          &rdquo;. Blanks you already have with that name join the garment and
-          keep their stock.
+      {combos.length > 0 && (
+        <div className="rounded-panel bg-muted/60 px-4 py-3">
+          <p className="text-sm">
+            {editing ? (
+              added > 0 ? (
+                <>
+                  <strong className="font-medium tabular-nums">{added}</strong>{" "}
+                  new colour &amp; size {added === 1 ? "item" : "items"} will be
+                  added. The {combos.length - added} already here stay as they
+                  are.
+                </>
+              ) : (
+                "Nothing new to add: only the price will change."
+              )
+            ) : (
+              <>
+                <strong className="font-medium tabular-nums">
+                  {combos.length}
+                </strong>{" "}
+                colour &amp; size {combos.length === 1 ? "item" : "items"} to
+                track
+              </>
+            )}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            For example:{" "}
+            {combos
+              .slice(0, 3)
+              .map((c) => [name, ...c].join(", "))
+              .join(" · ")}
+            {combos.length > 3 && ` · +${combos.length - 3} more`}
+          </p>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
         </p>
       )}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+
+      <DialogFooter className="gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onDone}
+          disabled={save.isPending}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={save.isPending || combos.length === 0}>
+          {save.isPending
+            ? "Saving…"
+            : editing
+              ? "Save changes"
+              : "Create garment"}
+        </Button>
+      </DialogFooter>
     </form>
+  );
+}
+
+/** A form field: a label above, the control, and a quiet hint below. */
+export function Labelled({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint && (
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      )}
+    </label>
   );
 }

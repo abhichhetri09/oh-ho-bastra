@@ -6837,13 +6837,54 @@
             "exclusiveMinimum": 0,
             "maximum": 100000000,
             "description": "The usual price of a print on it, in cents; null for none"
+          },
+          "garment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The garment it is one colour and size of. On create, its own name when left out"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "color"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "type"
+              ]
+            },
+            "maxItems": 3,
+            "description": "Its option values (Colour, Size), given to its variants"
           }
         },
         "required": [
           "name",
           "stock"
         ],
-        "description": "The blank's name (unique, ignoring case), its counted stock (an absolute value), which every variant on it takes, and its usual price."
+        "description": "The blank's name (unique, ignoring case), its counted stock (an absolute value), which every variant on it takes, its usual price, and the garment it belongs to with its options. A blank without options must be its garment's only one."
       },
       "AttributeListResponse": {
         "type": "object",

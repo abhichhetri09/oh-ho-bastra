@@ -2400,7 +2400,7 @@ export type BlankResponse = {
 };
 
 /**
- * The blank's name (unique, ignoring case), its counted stock (an absolute value), which every variant on it takes, and its usual price.
+ * The blank's name (unique, ignoring case), its counted stock (an absolute value), which every variant on it takes, its usual price, and the garment it belongs to with its options. A blank without options must be its garment's only one.
  */
 export type BlankBody = {
     name: string;
@@ -2409,6 +2409,18 @@ export type BlankBody = {
      * The usual price of a print on it, in cents; null for none
      */
     price?: number | null;
+    /**
+     * The garment it is one colour and size of. On create, its own name when left out
+     */
+    garment?: string | null;
+    /**
+     * Its option values (Colour, Size), given to its variants
+     */
+    options?: Array<{
+        name: string;
+        value: string;
+        type: 'text' | 'color';
+    }>;
 };
 
 export type AttributeListResponse = {

@@ -1,9 +1,15 @@
 import type { Response } from "express";
-import { BlankBodySchema, combinations, GarmentBodySchema } from "@repo/types";
+import {
+  BlankBodySchema,
+  combinations,
+  GarmentBodySchema,
+  type BlankBody,
+} from "@repo/types";
 import {
   createBlank,
   deleteBlank,
   listBlanks,
+  listGarmentBlanks,
   listGarments,
   updateBlank,
   upsertGarmentBlank,
@@ -47,6 +53,20 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     requireRole("admin"),
   );
 
+  /**
+   * Whether a blank can be in its garment: one without options must be
+   * the garment's only blank, or its variant couldn't be told apart from
+   * the others' when variants are made from the garment.
+   */
+  async function fitsGarment(body: BlankBody, self?: string) {
+    if (!body.garment || (body.options?.length ?? 0) > 0) return true;
+    const others = (await listGarmentBlanks(db, body.garment)).filter(
+      // A blank of the same name is a duplicate: the insert says so (409).
+      (b) => b.id !== self && b.name.toLowerCase() !== body.name.toLowerCase(),
+    );
+    return others.length === 0;
+  }
+
   /** Every blank by name, with how many variants draw on it. */
   admin.get("", async (_req, res) => {
     ok(res, 200, "Blanks fetched", await listBlanks(db));
@@ -88,11 +108,17 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
   });
 
   admin.post("", async (req, res) => {
-    const body = parseBody(BlankBodySchema, req, res);
-    if (!body) return;
+    const parsed = parseBody(BlankBodySchema, req, res);
+    if (!parsed) return;
+    // Every blank is in a garment: on its own, one named after it.
+    const body = {
+      ...parsed,
+      garment: parsed.garment ?? parsed.name.slice(0, 60),
+    };
+    if (!(await fitsGarment(body))) return optionsNeeded(res, body.garment);
     let created;
     try {
-      created = await createBlank(db, { ...body, price: body.price ?? null });
+      created = await createBlank(db, { ...body, ...blankFields(body) });
     } catch (err) {
       if (pgCode(err) === UNIQUE_VIOLATION)
         return duplicateName(res, body.name);
@@ -111,12 +137,14 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     if (!id) return;
     const body = parseBody(BlankBodySchema, req, res);
     if (!body) return;
+    if (!(await fitsGarment(body, id)))
+      return optionsNeeded(res, body.garment!);
     let updated;
     try {
       updated = await updateBlank(db, {
         id,
         ...body,
-        price: body.price ?? null,
+        ...blankFields(body),
       });
     } catch (err) {
       if (pgCode(err) === UNIQUE_VIOLATION)
@@ -133,5 +161,35 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     if (!id) return;
     if ((await deleteBlank(db, id)) === 0) return notFound(res);
     ok(res, 200, "Blank deleted");
+  });
+}
+
+/**
+ * A blank body's price, garment and options as the queries take them:
+ * options only with a garment, and as JSON (pg would send a JS array as a
+ * Postgres array).
+ */
+function blankFields(body: BlankBody) {
+  const garment = body.garment ?? null;
+  return {
+    price: body.price ?? null,
+    garment,
+    options: garment ? JSON.stringify(body.options ?? []) : null,
+  };
+}
+
+/** A 400 for a blank without options joining a garment that has others. */
+function optionsNeeded(res: Response, garment: string) {
+  return res.status(400).json({
+    success: false,
+    message: "Pick its options",
+    code: "VALIDATION_FAILED",
+    errors: [
+      {
+        code: "REQUIRED_FIELD",
+        field: "options",
+        message: `${garment} already has blanks: add this one from "Add a garment" with its colour and size`,
+      },
+    ],
   });
 }

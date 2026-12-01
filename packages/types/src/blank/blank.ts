@@ -45,11 +45,41 @@ export const BlankBodySchema = z
       .nullable()
       .optional()
       .describe("The usual price of a print on it, in cents; null for none"),
+    garment: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .nullable()
+      .optional()
+      .describe(
+        "The garment it is one colour and size of. On create, its own name when left out",
+      ),
+    options: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(20),
+          value: z.string().trim().min(1).max(20),
+          type: z.enum(["text", "color"]),
+        }),
+      )
+      .max(3)
+      .optional()
+      .describe("Its option values (Colour, Size), given to its variants"),
   })
+  .refine(
+    (b) =>
+      new Set(b.options?.map((o) => o.name)).size === (b.options?.length ?? 0),
+    {
+      path: ["options"],
+      message: "Options must not repeat",
+      params: { code: "DUPLICATE_ITEM" },
+    },
+  )
   .meta({
     id: "BlankBody",
     description:
-      "The blank's name (unique, ignoring case), its counted stock (an absolute value), which every variant on it takes, and its usual price.",
+      "The blank's name (unique, ignoring case), its counted stock (an absolute value), which every variant on it takes, its usual price, and the garment it belongs to with its options. A blank without options must be its garment's only one.",
   });
 export type BlankBody = z.infer<typeof BlankBodySchema>;
 

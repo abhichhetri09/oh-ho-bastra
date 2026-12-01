@@ -51,6 +51,8 @@ describe("garments", () => {
       name: `${garment}, Black, M`,
       stock: 9,
       price: null,
+      garment: null,
+      options: null,
     }))!;
 
     const res = await saveGarment(garmentBody(garment));
@@ -135,7 +137,13 @@ describe("generate variants", () => {
 
   it("needs a price when a blank has none", async () => {
     const garment = `Tee ${randomUUID().slice(0, 6)}`;
-    await createBlank(db, { name: `${garment} x`, stock: 1, price: null });
+    await createBlank(db, {
+      name: `${garment} x`,
+      stock: 1,
+      price: null,
+      garment: null,
+      options: null,
+    });
     await db.query("UPDATE blanks SET garment = $1 WHERE name = $2", [
       garment,
       `${garment} x`,

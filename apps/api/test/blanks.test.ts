@@ -35,6 +35,8 @@ async function twoPrints(stock: number) {
     name: `Tee Black M ${Math.random()}`,
     stock,
     price: null,
+    garment: null,
+    options: null,
   }))!;
   const a = (await makeVariant(db, { name: "Mountain", stock: 99 })).variant;
   const b = (await makeVariant(db, { name: "Logo", stock: 3 })).variant;
@@ -206,5 +208,64 @@ describe("admin blanks API", () => {
       });
     expect(res.status).toBe(404);
     expect(res.body.code).toBe("BLANK_NOT_FOUND");
+  });
+
+  it("adds a single blank to a garment with its price and options", async () => {
+    const garment = `Solo tee ${Math.random()}`;
+    const res = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({
+        name: `${garment}, Black, M`,
+        stock: 3,
+        price: 2900,
+        garment,
+        options: [
+          { name: "Colour", value: "Black", type: "color" },
+          { name: "Size", value: "M", type: "text" },
+        ],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({
+      garment,
+      price: 2900,
+      options: [
+        { name: "Colour", value: "Black", type: "color" },
+        { name: "Size", value: "M", type: "text" },
+      ],
+    });
+
+    // Saving it without a garment takes it out, options and all.
+    const put = await http()
+      .put(`/api/v1/admin/blanks/${res.body.data.id}`)
+      .set("Cookie", admin)
+      .send({ name: `${garment}, Black, M`, stock: 3, price: 2900 });
+    expect(put.status).toBe(200);
+    expect(put.body.data).toMatchObject({ garment: null, options: [] });
+  });
+
+  it("puts a blank made on its own in a garment named after it", async () => {
+    const name = `Bare ${Math.random()}`.slice(0, 40);
+    const res = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({ name, stock: 1, price: 1200 });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ garment: name, options: [] });
+  });
+
+  it("refuses a blank without options joining a garment with others", async () => {
+    const garment = `Crowded ${Math.random()}`.slice(0, 40);
+    const first = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({ name: `${garment} one`, stock: 1, garment });
+    expect(first.status).toBe(201);
+    const second = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({ name: `${garment} two`, stock: 1, garment });
+    expect(second.status).toBe(400);
+    expect(second.body.errors[0].field).toBe("options");
   });
 });

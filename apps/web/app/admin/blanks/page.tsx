@@ -10,7 +10,7 @@ export default function AdminBlanksPage() {
       <AdminPageHeader
         eyebrow="Catalog"
         title="Blanks"
-        description="Plain garments you print to order. Every variant linked to a blank shares its stock: selling one print takes a unit from all the prints on that blank."
+        description="The plain tees, hoodies and bags you print your designs on, and how many of each you have. When something sells, its count here goes down by one, whichever design was printed on it."
       />
       <BlanksManager />
     </>

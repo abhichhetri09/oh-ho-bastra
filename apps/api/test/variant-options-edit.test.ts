@@ -25,6 +25,8 @@ describe("PUT variant: options", () => {
       name: "Black tee",
       stock: 5,
       price: null,
+      garment: null,
+      options: null,
     }))!.id;
     const url = `/api/v1/admin/products/${product.id}/variants`;
 

@@ -13,13 +13,23 @@ ORDER BY lower(b.name);
 SELECT * FROM blanks WHERE id = $1;
 
 -- name: CreateBlank :one
-INSERT INTO blanks (name, stock, price) VALUES (@name, @stock, sqlc.narg(price))
+-- A blank on its own, or one colour and size of a garment (its options set).
+INSERT INTO blanks (name, stock, price, garment, options)
+VALUES (
+    @name, @stock, sqlc.narg(price), sqlc.narg(garment),
+    COALESCE(sqlc.narg(options)::jsonb, '[]'::jsonb)
+)
 RETURNING *;
 
 -- name: UpdateBlank :one
 -- The name, the counted stock (an absolute value; the variants on it take
--- the count) and the usual price.
-UPDATE blanks SET name = @name, stock = @stock, price = sqlc.narg(price), updated_at = now()
+-- the count), the usual price, and the garment it belongs to (with its
+-- options) or none.
+UPDATE blanks SET
+    name = @name, stock = @stock, price = sqlc.narg(price),
+    garment = sqlc.narg(garment),
+    options = COALESCE(sqlc.narg(options)::jsonb, '[]'::jsonb),
+    updated_at = now()
 WHERE id = @id
 RETURNING *;
 
