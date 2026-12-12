@@ -13,6 +13,7 @@ describe("settings pages", () => {
       "/admin/settings/announcements",
       "/admin/settings/delivery",
       "/admin/settings/referrals",
+      "/admin/settings/admins",
     ]);
     expect(new Set(SETTINGS_PAGES.map((p) => p.id)).size).toBe(
       SETTINGS_PAGES.length,
