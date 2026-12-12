@@ -22,7 +22,10 @@ const garmentBody = (garment: string, colours = ["Black", "White"]) => ({
 });
 
 const saveGarment = (body: unknown) =>
-  http().post("/api/v1/admin/blanks/garments").set("Cookie", admin).send(body);
+  http()
+    .post("/api/v1/admin/blanks/garments")
+    .set("Cookie", admin)
+    .send(body as object);
 
 async function printProduct() {
   return (await createProduct(db, {
@@ -42,7 +45,7 @@ const generate = (productId: string, body: unknown) =>
   http()
     .post(`/api/v1/admin/products/${productId}/variants/generate`)
     .set("Cookie", admin)
-    .send(body);
+    .send(body as object);
 
 describe("garments", () => {
   it("makes one blank per colour and size, and adopts a blank of that name", async () => {

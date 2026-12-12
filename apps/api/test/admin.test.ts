@@ -1290,7 +1290,10 @@ describe("PUT /admin/settings/logo", () => {
 
 describe("admins", () => {
   const post = (body: unknown) =>
-    http().post("/api/v1/admin/admins").set("Cookie", admin).send(body);
+    http()
+      .post("/api/v1/admin/admins")
+      .set("Cookie", admin)
+      .send(body as object);
   const del = (id: string) =>
     http().delete(`/api/v1/admin/admins/${id}`).set("Cookie", admin);
 
