@@ -111,7 +111,7 @@ export function ProductCard({
       <WishlistButton
         productId={product.id}
         name={product.name}
-        className="absolute top-3 right-3"
+        className="absolute top-3 right-3 "
       />
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PlusIcon, XIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "@phosphor-icons/react";
 import {
   CreateVariantBodySchema,
   UpdateVariantBodySchema,
@@ -31,10 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  adminCreateVariant,
-  adminUpdateVariant,
-} from "@/lib/api/client";
+import { adminCreateVariant, adminUpdateVariant } from "@/lib/api/client";
 import { getApiError, mapFieldErrors } from "@/lib/api/errors";
 import { friendlyFieldErrors, withoutErrors } from "@/lib/forms";
 import { fromCents, toCents } from "@/lib/money";
@@ -355,113 +352,61 @@ function VariantForm({
             .
           </p>
           {properties.map((p, i) => {
-            const taken = new Set(
-              properties.filter((_, j) => j !== i).map((x) => nameKey(x.name)),
-            );
-            const nameItems = lists
-              .filter((l) => !taken.has(nameKey(l.name)))
-              .map((l) => ({ value: l.name, label: l.name }));
-            const current = listFor(p.name, lists)?.name ?? p.name;
-            if (current && !nameItems.some((n) => n.value === current))
-              nameItems.unshift({ value: current, label: current });
+            const label = listFor(p.name, lists)?.name ?? p.name;
             const values = valueItems(p, lists);
             return (
-              <div
+              <Field
                 key={i}
-                className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-start gap-2"
+                data-invalid={Boolean(
+                  errors[`properties.${i}.name`] ||
+                  errors[`properties.${i}.value`],
+                )}
               >
-                <Field data-invalid={Boolean(errors[`properties.${i}.name`])}>
-                  <Select
-                    value={current || null}
-                    onValueChange={(name) => {
-                      if (!name) return;
-                      const list = listFor(name, lists);
-                      setProperties((ps) =>
-                        ps.map((x, j) =>
-                          j === i
-                            ? { name, value: "", type: list?.type ?? x.type }
-                            : x,
-                        ),
-                      );
-                      clear(
-                        `properties.${i}.name`,
-                        `properties.${i}.value`,
-                        "properties",
-                      );
-                    }}
-                    items={nameItems}
-                  >
-                    <SelectTrigger
-                      aria-label={`Option ${i + 1}`}
-                      aria-invalid={Boolean(errors[`properties.${i}.name`])}
-                      className="h-10 w-full"
-                    >
-                      <SelectValue placeholder="Choose an option" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {nameItems.map((n) => (
-                        <SelectItem key={n.value} value={n.value}>
-                          {n.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError>{errors[`properties.${i}.name`]}</FieldError>
-                </Field>
-                <Field data-invalid={Boolean(errors[`properties.${i}.value`])}>
-                  <Select
-                    value={p.value || null}
-                    onValueChange={(value) => {
-                      if (!value) return;
-                      setProperties((ps) =>
-                        ps.map((x, j) => (j === i ? { ...x, value } : x)),
-                      );
-                      clear(`properties.${i}.value`);
-                    }}
-                    items={values.map((v) => ({
-                      value: v.value,
-                      label: v.value,
-                    }))}
-                    disabled={!p.name}
-                  >
-                    <SelectTrigger
-                      aria-label={`${p.name || `Option ${i + 1}`} value`}
-                      aria-invalid={Boolean(errors[`properties.${i}.value`])}
-                      className="h-10 w-full"
-                    >
-                      <SelectValue
-                        placeholder={
-                          p.name ? `Choose a ${p.name.toLowerCase()}` : "—"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {values.map((v) => (
-                        <SelectItem key={v.value} value={v.value}>
-                          {p.type === "color" && (
-                            <Swatch hex={v.hex} name={v.value} />
-                          )}
-                          {v.value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError>{errors[`properties.${i}.value`]}</FieldError>
-                </Field>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-10"
-                  onClick={() => {
-                    setProperties((ps) => ps.filter((_, j) => j !== i));
-                    setErrors({});
+                <FieldLabel className="mb-1.5">
+                  {label || `Option ${i + 1}`}
+                </FieldLabel>
+                <Select
+                  value={p.value || null}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    setProperties((ps) =>
+                      ps.map((x, j) => (j === i ? { ...x, value } : x)),
+                    );
+                    clear(`properties.${i}.value`);
                   }}
-                  aria-label={`Remove option ${i + 1}`}
+                  items={values.map((v) => ({
+                    value: v.value,
+                    label: v.value,
+                  }))}
+                  disabled={!p.name}
                 >
-                  <XIcon />
-                </Button>
-              </div>
+                  <SelectTrigger
+                    aria-label={`${label || `Option ${i + 1}`} value`}
+                    aria-invalid={Boolean(errors[`properties.${i}.value`])}
+                    className="h-10 w-full"
+                  >
+                    <SelectValue
+                      placeholder={
+                        label ? `Choose a ${label.toLowerCase()}` : "—"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {values.map((v) => (
+                      <SelectItem key={v.value} value={v.value}>
+                        {p.type === "color" && (
+                          <Swatch hex={v.hex} name={v.value} />
+                        )}
+                        {v.value}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError>
+                  {errors[`properties.${i}.name`] ||
+                    errors[`properties.${i}.value`]}
+                </FieldError>
+              </Field>
             );
           })}
           {errors.properties && (

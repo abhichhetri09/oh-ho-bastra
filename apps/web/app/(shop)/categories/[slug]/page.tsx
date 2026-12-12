@@ -83,7 +83,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     <div className="container-page">
       <JsonLd data={breadcrumbLd(siteUrl(), categoryCrumbs(path))} />
       <CollectionHeader
-        eyebrow={parent ? parent.name : "Collection"}
+        eyebrow={parent ? parent.name : ""}
         title={`${category.name}.`}
         breadcrumbs={<Breadcrumbs path={path} currentId={category.id} />}
         links={chips}

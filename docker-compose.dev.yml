@@ -72,7 +72,9 @@ services:
       timeout: 5s
       retries: 5
     ports:
-      - "127.0.0.1:5432:5432"
+      # Host 5433 so Postgres.app (or other local Postgres on 5432) can stay up.
+      # Inside the compose network the API still uses db:5432.
+      - "127.0.0.1:5433:5432"
     env_file:
       - .env.local
     environment:

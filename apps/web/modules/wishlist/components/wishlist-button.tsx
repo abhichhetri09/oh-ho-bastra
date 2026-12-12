@@ -29,7 +29,7 @@ export function WishlistButton({
   const saved = hydrated && ids.has(productId);
 
   return (
-    <button
+    <m.button
       type="button"
       onClick={(e) => {
         e.preventDefault();
@@ -40,8 +40,11 @@ export function WishlistButton({
       aria-label={
         saved ? `Remove ${name} from wishlist` : `Save ${name} to wishlist`
       }
+      whileHover={{ scale: 1.08 }}
+      whileTap={{ scale: 0.92 }}
+      transition={{ type: "spring", stiffness: 520, damping: 22 }}
       className={cn(
-        "flex items-center justify-center transition-colors",
+        "flex items-center justify-center transition-colors hover:text-clay",
         variant === "overlay"
           ? "size-9 rounded-full bg-background/85 text-foreground backdrop-blur hover:bg-background"
           : "size-12 shrink-0 rounded-control border border-border hover:border-foreground",
@@ -66,6 +69,6 @@ export function WishlistButton({
           />
         </m.span>
       </AnimatePresence>
-    </button>
+    </m.button>
   );
 }
