@@ -49,13 +49,30 @@ WHERE user_id = @user_id AND coupon_code = @coupon_code;
 -- Admin: every coupon, newest first, with its uses.
 
 -- name: CountCoupons :one
-SELECT COUNT(*) FROM coupons;
+-- pattern is a piece of the code.
+SELECT COUNT(*) FROM coupons
+WHERE (sqlc.narg(pattern)::text IS NULL
+       OR code ILIKE sqlc.narg(pattern)::text);
 
 -- name: AdminListCoupons :many
+-- Sorted by sort (created, code, value, min or uses) and dir; newest first
+-- by default. pattern is a piece of the code.
 SELECT c.*, (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id)::int AS redemptions
 FROM coupons c
-ORDER BY c.created_at DESC, c.id DESC
-LIMIT $1 OFFSET $2;
+WHERE (sqlc.narg(pattern)::text IS NULL
+       OR c.code ILIKE sqlc.narg(pattern)::text)
+ORDER BY
+    CASE WHEN @sort::text = 'code' AND @dir::text = 'asc' THEN c.code END ASC,
+    CASE WHEN @sort::text = 'code' AND @dir::text = 'desc' THEN c.code END DESC,
+    CASE WHEN @sort::text = 'value' AND @dir::text = 'asc' THEN c.value END ASC,
+    CASE WHEN @sort::text = 'value' AND @dir::text = 'desc' THEN c.value END DESC,
+    CASE WHEN @sort::text = 'min' AND @dir::text = 'asc' THEN c.min_subtotal END ASC,
+    CASE WHEN @sort::text = 'min' AND @dir::text = 'desc' THEN c.min_subtotal END DESC,
+    CASE WHEN @sort::text = 'uses' AND @dir::text = 'asc' THEN (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) END ASC,
+    CASE WHEN @sort::text = 'uses' AND @dir::text = 'desc' THEN (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) END DESC,
+    CASE WHEN @sort::text = 'created' AND @dir::text = 'asc' THEN c.created_at END ASC,
+    c.created_at DESC, c.id DESC
+LIMIT @page_limit OFFSET @page_offset;
 
 -- name: AdminGetCoupon :one
 SELECT c.*, (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id)::int AS redemptions

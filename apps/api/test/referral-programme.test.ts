@@ -871,6 +871,25 @@ describe("GET /admin/referrals", () => {
       .get("/api/v1/admin/referrals?status=nope")
       .set("Cookie", admin);
     expect(bad.status).toBe(400);
+    const search = await http()
+      .get("/api/v1/admin/referrals?q=rita")
+      .set("Cookie", admin);
+    expect(search.body.meta.total).toBe(1);
+    const miss = await http()
+      .get("/api/v1/admin/referrals?q=nobody")
+      .set("Cookie", admin);
+    expect(miss.body.data).toEqual([]);
+    const sorted = await http()
+      .get("/api/v1/admin/referrals?sort=referrer&dir=asc")
+      .set("Cookie", admin);
+    expect(sorted.status).toBe(200);
+    expect(
+      (
+        await http()
+          .get("/api/v1/admin/referrals?sort=email")
+          .set("Cookie", admin)
+      ).body.message,
+    ).toBe("sort must be one of created, credit, friend, referrer, status");
   });
 
   it("is for admins only", async () => {

@@ -220,25 +220,35 @@ export async function listUserReferrals(db: Queryable, referrer_id: string): Pro
 }
 
 // Admin
-export const countReferralsSql = "\nSELECT COUNT(*) FROM referrals r\nWHERE ($1::text IS NULL OR r.status = $1::text)";
+// pattern is a piece of the referrer's name or email, or the friend's email.
+export const countReferralsSql = "\nSELECT COUNT(*) FROM referrals r\nJOIN users u ON u.id = r.referrer_id\nWHERE ($1::text IS NULL OR r.status = $1::text)\n  AND ($2::text IS NULL\n       OR u.name ILIKE $2::text\n       OR u.email ILIKE $2::text\n       OR r.friend_email ILIKE $2::text)";
+
+export interface CountReferralsParams {
+  status: string | null;
+  pattern: string | null;
+}
 
 export interface CountReferralsRow {
   count: number;
 }
 
-export async function countReferrals(db: Queryable, status: string | null): Promise<CountReferralsRow | null> {
-  const { rows } = await db.query(countReferralsSql, [status]);
+export async function countReferrals(db: Queryable, p: CountReferralsParams): Promise<CountReferralsRow | null> {
+  const { rows } = await db.query(countReferralsSql, [p["status"], p["pattern"]]);
   return (rows[0] as CountReferralsRow | undefined) ?? null;
 }
 
-// Every referral, newest first: who referred whom, the order, and when it
-// pays out (or did).
-export const adminListReferralsSql = "SELECT r.id, r.status, r.reward, r.discount, r.friend_email, r.created_at, r.settled_at,\n       (o.delivered_at + make_interval(days => r.pay_after_days))::timestamptz AS payout_at,\n       u.id AS referrer_id, u.name AS referrer_name, u.email AS referrer_email,\n       o.number AS order_number, o.status AS order_status\nFROM referrals r\nJOIN users u ON u.id = r.referrer_id\nJOIN orders o ON o.id = r.order_id\nWHERE ($3::text IS NULL OR r.status = $3::text)\nORDER BY r.created_at DESC, r.id DESC\nLIMIT $1 OFFSET $2";
+// Every referral: who referred whom, the order, and when it pays out (or did).
+// Sorted by sort (created, referrer, friend, credit or status) and dir;
+// newest first by default. pattern is a piece of a name or email.
+export const adminListReferralsSql = "SELECT r.id, r.status, r.reward, r.discount, r.friend_email, r.created_at, r.settled_at,\n       (o.delivered_at + make_interval(days => r.pay_after_days))::timestamptz AS payout_at,\n       u.id AS referrer_id, u.name AS referrer_name, u.email AS referrer_email,\n       o.number AS order_number, o.status AS order_status\nFROM referrals r\nJOIN users u ON u.id = r.referrer_id\nJOIN orders o ON o.id = r.order_id\nWHERE ($1::text IS NULL OR r.status = $1::text)\n  AND ($2::text IS NULL\n       OR u.name ILIKE $2::text\n       OR u.email ILIKE $2::text\n       OR r.friend_email ILIKE $2::text)\nORDER BY\n    CASE WHEN $3::text = 'referrer' AND $4::text = 'asc' THEN u.name END ASC,\n    CASE WHEN $3::text = 'referrer' AND $4::text = 'desc' THEN u.name END DESC,\n    CASE WHEN $3::text = 'friend' AND $4::text = 'asc' THEN r.friend_email END ASC,\n    CASE WHEN $3::text = 'friend' AND $4::text = 'desc' THEN r.friend_email END DESC,\n    CASE WHEN $3::text = 'credit' AND $4::text = 'asc' THEN r.reward END ASC,\n    CASE WHEN $3::text = 'credit' AND $4::text = 'desc' THEN r.reward END DESC,\n    CASE WHEN $3::text = 'status' AND $4::text = 'asc' THEN r.status END ASC,\n    CASE WHEN $3::text = 'status' AND $4::text = 'desc' THEN r.status END DESC,\n    CASE WHEN $3::text = 'created' AND $4::text = 'asc' THEN r.created_at END ASC,\n    r.created_at DESC, r.id DESC\nLIMIT $6 OFFSET $5";
 
 export interface AdminListReferralsParams {
-  limit: number;
-  offset: number;
   status: string | null;
+  pattern: string | null;
+  sort: string;
+  dir: string;
+  page_offset: number;
+  page_limit: number;
 }
 
 export interface AdminListReferralsRow {
@@ -258,6 +268,6 @@ export interface AdminListReferralsRow {
 }
 
 export async function adminListReferrals(db: Queryable, p: AdminListReferralsParams): Promise<AdminListReferralsRow[]> {
-  const { rows } = await db.query(adminListReferralsSql, [p["limit"], p["offset"], p["status"]]);
+  const { rows } = await db.query(adminListReferralsSql, [p["status"], p["pattern"], p["sort"], p["dir"], p["page_offset"], p["page_limit"]]);
   return rows as AdminListReferralsRow[];
 }

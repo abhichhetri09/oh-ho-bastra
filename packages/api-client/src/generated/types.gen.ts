@@ -1747,6 +1747,11 @@ export type AdminInventoryRow = {
  */
 export type StockLevel = 'out' | 'low' | 'in';
 
+/**
+ * stock by default
+ */
+export type InventorySort = 'stock' | 'name' | 'sku' | 'price';
+
 export type AdminEmailListResponse = {
     success: true;
     message: string;
@@ -2251,17 +2256,31 @@ export type AdminUserListResponse = {
     success: true;
     message: string;
     data: Array<AdminUser>;
+    meta: {
+        total: number;
+        total_pages: number;
+        page: number;
+        limit: number;
+        offset: number;
+        admin_count: number;
+    };
 };
 
 /**
- * An account that can use the admin.
+ * A registered account: a shopper, or someone who can use the admin.
  */
 export type AdminUser = {
     id: string;
     name: string;
     email: string;
+    role: 'admin' | 'customer';
     created_at: string;
 };
+
+/**
+ * joined by default
+ */
+export type AdminUserSort = 'joined' | 'name' | 'role';
 
 export type AdminUserResponse = {
     success: true;
@@ -2306,6 +2325,11 @@ export type AdminCoupon = {
  * percent: value is 1–100 (%); fixed: value is cents off
  */
 export type CouponKind = 'percent' | 'fixed';
+
+/**
+ * created by default
+ */
+export type CouponSort = 'created' | 'code' | 'value' | 'min' | 'uses';
 
 export type AdminCouponResponse = {
     success: true;
@@ -2647,6 +2671,11 @@ export type AdminReferral = {
     order_number: number;
     order_status: string;
 };
+
+/**
+ * created by default
+ */
+export type ReferralSort = 'created' | 'referrer' | 'friend' | 'credit' | 'status';
 
 export type CreditCustomerListResponse = {
     success: true;
@@ -5689,6 +5718,11 @@ export type AdminListInventoryData = {
          */
         stock?: StockLevel;
         hidden?: boolean;
+        /**
+         * stock by default
+         */
+        sort?: InventorySort;
+        dir?: SortDir;
     };
     url: '/api/v1/admin/inventory';
 };
@@ -6584,11 +6618,23 @@ export type AdminSetReferralsResponse = AdminSetReferralsResponses[keyof AdminSe
 export type AdminListAdminsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        page?: number;
+        q?: string;
+        /**
+         * joined by default
+         */
+        sort?: AdminUserSort;
+        dir?: SortDir;
+    };
     url: '/api/v1/admin/admins';
 };
 
 export type AdminListAdminsErrors = {
+    /**
+     * Invalid page or search (INVALID_PAGE_PARAMETER, INVALID_QUERY_PARAMETER)
+     */
+    400: ApiError;
     /**
      * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
      */
@@ -6607,7 +6653,7 @@ export type AdminListAdminsError = AdminListAdminsErrors[keyof AdminListAdminsEr
 
 export type AdminListAdminsResponses = {
     /**
-     * Admins fetched
+     * Users fetched
      */
     200: AdminUserListResponse;
 };
@@ -6711,13 +6757,19 @@ export type AdminListCouponsData = {
     path?: never;
     query?: {
         page?: number;
+        q?: string;
+        /**
+         * created by default
+         */
+        sort?: CouponSort;
+        dir?: SortDir;
     };
     url: '/api/v1/admin/coupons';
 };
 
 export type AdminListCouponsErrors = {
     /**
-     * Invalid page (INVALID_PAGE_PARAMETER)
+     * Invalid page or search (INVALID_PAGE_PARAMETER, INVALID_QUERY_PARAMETER)
      */
     400: ApiError;
     /**
@@ -7435,13 +7487,19 @@ export type AdminListReferralsData = {
          * pending: waiting for the order to arrive and the wait to pass; earned: the credit is paid; capped: past the monthly cap, no credit; cancelled: the order was cancelled or refunded first
          */
         status?: ReferralStatus;
+        q?: string;
+        /**
+         * created by default
+         */
+        sort?: ReferralSort;
+        dir?: SortDir;
     };
     url: '/api/v1/admin/referrals';
 };
 
 export type AdminListReferralsErrors = {
     /**
-     * Invalid page (INVALID_PAGE_PARAMETER) or status (INVALID_QUERY_PARAMETER)
+     * Invalid page (INVALID_PAGE_PARAMETER) or search or status (INVALID_QUERY_PARAMETER)
      */
     400: ApiError;
     /**

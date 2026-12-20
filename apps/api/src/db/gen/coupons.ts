@@ -102,22 +102,28 @@ export async function clearPaidCartCoupon(db: Queryable, p: ClearPaidCartCouponP
 }
 
 // Admin: every coupon, newest first, with its uses.
-export const countCouponsSql = "\nSELECT COUNT(*) FROM coupons";
+// pattern is a piece of the code.
+export const countCouponsSql = "\nSELECT COUNT(*) FROM coupons\nWHERE ($1::text IS NULL\n       OR code ILIKE $1::text)";
 
 export interface CountCouponsRow {
   count: number;
 }
 
-export async function countCoupons(db: Queryable): Promise<CountCouponsRow | null> {
-  const { rows } = await db.query(countCouponsSql, []);
+export async function countCoupons(db: Queryable, pattern: string | null): Promise<CountCouponsRow | null> {
+  const { rows } = await db.query(countCouponsSql, [pattern]);
   return (rows[0] as CountCouponsRow | undefined) ?? null;
 }
 
-export const adminListCouponsSql = "SELECT c.id, c.code, c.kind, c.value, c.min_subtotal, c.starts_at, c.ends_at, c.max_redemptions, c.once_per_customer, c.is_active, c.created_at, c.updated_at, (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id)::int AS redemptions\nFROM coupons c\nORDER BY c.created_at DESC, c.id DESC\nLIMIT $1 OFFSET $2";
+// Sorted by sort (created, code, value, min or uses) and dir; newest first
+// by default. pattern is a piece of the code.
+export const adminListCouponsSql = "SELECT c.id, c.code, c.kind, c.value, c.min_subtotal, c.starts_at, c.ends_at, c.max_redemptions, c.once_per_customer, c.is_active, c.created_at, c.updated_at, (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id)::int AS redemptions\nFROM coupons c\nWHERE ($1::text IS NULL\n       OR c.code ILIKE $1::text)\nORDER BY\n    CASE WHEN $2::text = 'code' AND $3::text = 'asc' THEN c.code END ASC,\n    CASE WHEN $2::text = 'code' AND $3::text = 'desc' THEN c.code END DESC,\n    CASE WHEN $2::text = 'value' AND $3::text = 'asc' THEN c.value END ASC,\n    CASE WHEN $2::text = 'value' AND $3::text = 'desc' THEN c.value END DESC,\n    CASE WHEN $2::text = 'min' AND $3::text = 'asc' THEN c.min_subtotal END ASC,\n    CASE WHEN $2::text = 'min' AND $3::text = 'desc' THEN c.min_subtotal END DESC,\n    CASE WHEN $2::text = 'uses' AND $3::text = 'asc' THEN (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) END ASC,\n    CASE WHEN $2::text = 'uses' AND $3::text = 'desc' THEN (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) END DESC,\n    CASE WHEN $2::text = 'created' AND $3::text = 'asc' THEN c.created_at END ASC,\n    c.created_at DESC, c.id DESC\nLIMIT $5 OFFSET $4";
 
 export interface AdminListCouponsParams {
-  limit: number;
-  offset: number;
+  pattern: string | null;
+  sort: string;
+  dir: string;
+  page_offset: number;
+  page_limit: number;
 }
 
 export interface AdminListCouponsRow {
@@ -137,7 +143,7 @@ export interface AdminListCouponsRow {
 }
 
 export async function adminListCoupons(db: Queryable, p: AdminListCouponsParams): Promise<AdminListCouponsRow[]> {
-  const { rows } = await db.query(adminListCouponsSql, [p["limit"], p["offset"]]);
+  const { rows } = await db.query(adminListCouponsSql, [p["pattern"], p["sort"], p["dir"], p["page_offset"], p["page_limit"]]);
   return rows as AdminListCouponsRow[];
 }
 

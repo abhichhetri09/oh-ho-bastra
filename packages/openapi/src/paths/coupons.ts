@@ -22,17 +22,24 @@ export function registerCouponPaths() {
     tag,
     summary: "Discount codes",
     description:
-      "Newest first, 20 per page, each with its uses (unpaid checkouts hold theirs until they are cancelled).",
+      "Newest first unless sorted otherwise, 20 per page, each with its uses (unpaid checkouts hold theirs until they are cancelled). q is a piece of the code.",
     auth: "admin",
     request: {
-      query: z.object({ page: z.int().min(1).max(100_000).optional() }),
+      query: z.object({
+        page: z.int().min(1).max(100_000).optional(),
+        q: z.string().max(100).optional(),
+        sort: schemas.CouponSortSchema.optional(),
+        dir: schemas.SortDirSchema.optional(),
+      }),
     },
     success: {
       status: 200,
       description: "Coupons fetched",
       schema: schemas.AdminCouponListResponseSchema,
     },
-    errors: { 400: "Invalid page (INVALID_PAGE_PARAMETER)" },
+    errors: {
+      400: "Invalid page or search (INVALID_PAGE_PARAMETER, INVALID_QUERY_PARAMETER)",
+    },
   });
 
   operation({

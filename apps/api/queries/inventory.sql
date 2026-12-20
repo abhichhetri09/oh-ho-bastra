@@ -23,7 +23,8 @@ WHERE (sqlc.narg(pattern)::text IS NULL
   AND (sqlc.arg(include_hidden)::bool OR (pv.is_active AND p.is_active));
 
 -- name: AdminInventory :many
--- Lowest stock first.
+-- Sorted by sort (stock, name, sku or price) and dir; lowest stock first
+-- by default.
 WITH RECURSIVE subtree AS (
     SELECT root.id FROM categories root WHERE root.slug = sqlc.narg(category_slug)::text
     UNION
@@ -63,5 +64,13 @@ WHERE (sqlc.narg(pattern)::text IS NULL
        OR (sqlc.narg(stock)::text = 'out' AND pv.stock = 0)
        OR (sqlc.narg(stock)::text = 'low' AND pv.stock BETWEEN 1 AND sqlc.arg(low_threshold)::int)
        OR (sqlc.narg(stock)::text = 'in' AND pv.stock > sqlc.arg(low_threshold)::int))
-ORDER BY pv.stock, p.name, pv.id
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'name' AND sqlc.arg(dir)::text = 'asc' THEN p.name END ASC,
+    CASE WHEN sqlc.arg(sort)::text = 'name' AND sqlc.arg(dir)::text = 'desc' THEN p.name END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'sku' AND sqlc.arg(dir)::text = 'asc' THEN pv.sku END ASC,
+    CASE WHEN sqlc.arg(sort)::text = 'sku' AND sqlc.arg(dir)::text = 'desc' THEN pv.sku END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'price' AND sqlc.arg(dir)::text = 'asc' THEN pv.selling_price END ASC,
+    CASE WHEN sqlc.arg(sort)::text = 'price' AND sqlc.arg(dir)::text = 'desc' THEN pv.selling_price END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'stock' AND sqlc.arg(dir)::text = 'desc' THEN pv.stock END DESC,
+    pv.stock, p.name, pv.id
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);

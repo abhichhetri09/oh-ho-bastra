@@ -5,7 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
-import type { AdminInventoryResponse, StockLevel } from "@repo/types";
+import type {
+  AdminInventoryResponse,
+  InventorySort,
+  SortDir,
+  StockLevel,
+} from "@repo/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -21,7 +26,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -37,8 +41,8 @@ import {
 } from "../lib/order-filters";
 import { adminKeys } from "../keys";
 import { useAdminInventory, useCategoryTree } from "../queries";
-import { FilterableHead } from "./filterable-head";
 import { PageNav } from "./page-nav";
+import { SortableHead } from "./sortable-head";
 import { StockInput } from "./stock-input";
 
 const PATH = "/admin/inventory";
@@ -124,6 +128,12 @@ export function InventoryTable({
   const counts = inventory.data?.data.counts;
   const meta = inventory.data?.meta;
   const filtered = Boolean(filters.q || filters.category || filters.hidden);
+  const sortProps = {
+    sort: filters.sort,
+    dir: filters.dir,
+    onSort: (sort: InventorySort, dir: SortDir) =>
+      setFilters((f) => ({ ...f, sort, dir, page: 1 })),
+  };
 
   return (
     <div className="space-y-5">
@@ -248,16 +258,31 @@ export function InventoryTable({
         <Table className="min-w-[40rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>Variant</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <FilterableHead
+              <SortableHead
+                field="name"
+                label="Variant"
+                natural="asc"
+                {...sortProps}
+              />
+              <SortableHead
+                field="sku"
+                label="SKU"
+                natural="asc"
+                {...sortProps}
+              />
+              <SortableHead
+                field="price"
+                label="Price"
+                natural="asc"
+                {...sortProps}
+                className="text-right"
+              />
+              <SortableHead
+                field="stock"
                 label="Stock"
-                value={filters.stock}
-                options={tabs.map((t) => ({ value: t.stock, label: t.label }))}
-                onChange={(stock) =>
-                  setFilters((f) => ({ ...f, stock, page: 1 }))
-                }
+                natural="asc"
+                isDefault
+                {...sortProps}
                 className="pr-8 text-right"
               />
             </TableRow>

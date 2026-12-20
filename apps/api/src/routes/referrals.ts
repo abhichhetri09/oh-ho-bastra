@@ -33,10 +33,12 @@ import {
   checkPageInRange,
   offset,
   parsePage,
+  parseSort,
   pathUuid,
   query,
   userId,
 } from "../http/params";
+import { searchQuery } from "../admin/filters";
 import { fail, ok, paginationMeta } from "../http/response";
 import type { Group } from "../http/router";
 import { parseBody } from "../http/validate";
@@ -63,6 +65,14 @@ import {
 // credit on an in-store bill with an emailed code, adjust by hand).
 
 const REFERRALS_PAGE_SIZE = 20;
+
+const REFERRAL_SORTS = {
+  created: "desc",
+  referrer: "asc",
+  friend: "asc",
+  credit: "desc",
+  status: "asc",
+} as const;
 /** How long a counter code works, and how many tries it gets. */
 const REDEMPTION_LIFE = 10 * 60_000;
 const REDEMPTION_TRIES = 5;
@@ -197,10 +207,19 @@ export function referralRoutes(api: Group, deps: Deps) {
 
   const admin = api.group("/admin", requireAuth(cfg), requireRole("admin"));
 
-  /** Every referral, newest first, optionally of one status. */
+  /**
+   * Every referral, newest first unless sorted otherwise, optionally of one
+   * status, searched by a piece of the referrer's name or email or the
+   * friend's email.
+   */
   admin.get("/referrals", async (req, res) => {
     const page = parsePage(req, res);
     if (page === null) return;
+    const q = searchQuery(req, res);
+    if (q === null) return;
+    const pattern = q !== "" ? containsPattern(q) : null;
+    const sort = parseSort(req, res, REFERRAL_SORTS, "created");
+    if (sort === null) return;
     const raw = query(req, "status");
     const status = raw === "" ? null : ReferralStatusSchema.safeParse(raw);
     if (status && !status.success) {
@@ -208,14 +227,19 @@ export function referralRoutes(api: Group, deps: Deps) {
       return;
     }
     const filter = status?.data ?? null;
-    const total = Number((await countReferrals(db, filter))?.count ?? 0);
+    const total = Number(
+      (await countReferrals(db, { status: filter, pattern }))?.count ?? 0,
+    );
     if (!checkPageInRange(res, page, total, REFERRALS_PAGE_SIZE)) return;
     const rows =
       total > 0
         ? await adminListReferrals(db, {
-            limit: REFERRALS_PAGE_SIZE,
-            offset: offset(page, REFERRALS_PAGE_SIZE),
             status: filter,
+            pattern,
+            sort: sort.field,
+            dir: sort.dir,
+            page_limit: REFERRALS_PAGE_SIZE,
+            page_offset: offset(page, REFERRALS_PAGE_SIZE),
           })
         : [];
     ok(

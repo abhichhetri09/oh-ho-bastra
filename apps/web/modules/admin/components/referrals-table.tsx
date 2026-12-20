@@ -2,9 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { HandshakeIcon } from "@phosphor-icons/react";
-import type { AdminReferral, ReferralStatus } from "@repo/types";
+import {
+  HandshakeIcon,
+  MagnifyingGlassIcon,
+  XIcon,
+} from "@phosphor-icons/react";
+import type {
+  AdminReferral,
+  ReferralSort,
+  ReferralStatus,
+  SortDir,
+} from "@repo/types";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -14,12 +24,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getApiError } from "@/lib/api/errors";
 import { formatPriceShort } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { formatOrderDate } from "@/modules/checkout/lib/orders";
+import {
+  adminReferralsSearch,
+  type AdminReferralFilters,
+} from "../lib/order-filters";
 import { useAdminReferrals } from "../queries";
 import { PageNav } from "./page-nav";
+import { SortableHead } from "./sortable-head";
 
 const PATH = "/admin/referrals";
 const COLUMNS = 6;
@@ -46,33 +62,72 @@ function payout(r: AdminReferral): string {
  * Every referral, newest first: who referred whom, the friend's order and
  * where it is, and when the referrer's credit pays out (or did).
  */
-export function ReferralsTable({ initialPage }: { initialPage: number }) {
-  const [page, setPage] = useState(initialPage);
-  const referrals = useAdminReferrals(page);
+export function ReferralsTable({ initial }: { initial: AdminReferralFilters }) {
+  const [filters, setFilters] = useState(initial);
+  const [search, setSearch] = useState(initial.q);
+  const debounced = useDebouncedValue(search.trim(), 300);
+  const referrals = useAdminReferrals(filters);
 
   useEffect(() => {
-    window.history.replaceState(
-      null,
-      "",
-      page > 1 ? `${PATH}?page=${page}` : PATH,
+    setFilters((f) =>
+      f.q === debounced ? f : { ...f, q: debounced, page: 1 },
     );
-  }, [page]);
+  }, [debounced]);
+
+  useEffect(() => {
+    window.history.replaceState(null, "", PATH + adminReferralsSearch(filters));
+  }, [filters]);
 
   const outOfRange =
     referrals.isError &&
     getApiError(referrals.error)?.code === "INVALID_PAGE_PARAMETER";
   useEffect(() => {
-    if (outOfRange && page > 1) setPage(1);
-  }, [outOfRange, page]);
+    if (outOfRange && filters.page > 1) setFilters((f) => ({ ...f, page: 1 }));
+  }, [outOfRange, filters.page]);
 
   const rows = referrals.data?.data ?? [];
   const meta = referrals.data?.meta;
+  const sortProps = {
+    sort: filters.sort,
+    dir: filters.dir,
+    onSort: (sort: ReferralSort, dir: SortDir) =>
+      setFilters((f) => ({ ...f, sort, dir, page: 1 })),
+  };
 
   return (
     <div className="space-y-5">
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        {meta && `${meta.total} ${meta.total === 1 ? "referral" : "referrals"}`}
-      </p>
+      <div className="relative">
+        <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Name or email"
+          aria-label="Search referrals"
+          className="h-10 pl-9"
+          maxLength={100}
+        />
+      </div>
+
+      <div className="flex min-h-6 items-center justify-between gap-3 text-xs text-muted-foreground">
+        <p aria-live="polite">
+          {meta &&
+            `${meta.total} ${meta.total === 1 ? "referral" : "referrals"}`}
+        </p>
+        {filters.q && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilters((f) => ({ ...f, page: 1, q: "" }));
+            }}
+            className="inline-flex items-center gap-1 hover:text-foreground"
+          >
+            <XIcon className="size-3" />
+            Clear search
+          </button>
+        )}
+      </div>
       <div
         className={cn(
           "overflow-hidden rounded-panel border border-border transition-opacity",
@@ -82,11 +137,31 @@ export function ReferralsTable({ initialPage }: { initialPage: number }) {
         <Table className="min-w-[48rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>Referrer</TableHead>
-              <TableHead>Friend</TableHead>
+              <SortableHead
+                field="referrer"
+                label="Referrer"
+                natural="asc"
+                {...sortProps}
+              />
+              <SortableHead
+                field="friend"
+                label="Friend"
+                natural="asc"
+                {...sortProps}
+              />
               <TableHead>Order</TableHead>
-              <TableHead className="text-right">Credit</TableHead>
-              <TableHead>Status</TableHead>
+              <SortableHead
+                field="credit"
+                label="Credit"
+                {...sortProps}
+                className="text-right"
+              />
+              <SortableHead
+                field="status"
+                label="Status"
+                natural="asc"
+                {...sortProps}
+              />
               <TableHead>Payout</TableHead>
             </TableRow>
           </TableHeader>
@@ -117,10 +192,13 @@ export function ReferralsTable({ initialPage }: { initialPage: number }) {
                     className="mx-auto size-8 text-muted-foreground"
                     weight="light"
                   />
-                  <p className="mt-4 font-serif text-2xl">No referrals yet.</p>
+                  <p className="mt-4 font-serif text-2xl">
+                    {filters.q ? "No referrals match." : "No referrals yet."}
+                  </p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    A friend&apos;s first order through a customer&apos;s link
-                    shows up here.
+                    {filters.q
+                      ? "Try part of a name or an email."
+                      : "A friend's first order through a customer's link shows up here."}
                   </p>
                 </TableCell>
               </TableRow>
@@ -176,8 +254,11 @@ export function ReferralsTable({ initialPage }: { initialPage: number }) {
         <PageNav
           page={meta.page}
           totalPages={meta.total_pages}
-          href={(p) => (p > 1 ? `${PATH}?page=${p}` : PATH)}
-          onPage={setPage}
+          href={(page) => PATH + adminReferralsSearch({ ...filters, page })}
+          onPage={(page) => {
+            setFilters((f) => ({ ...f, page }));
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
         />
       )}
     </div>

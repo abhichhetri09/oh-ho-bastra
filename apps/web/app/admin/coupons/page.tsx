@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { CouponsManager } from "@/modules/admin/components/coupons-manager";
 import { AdminPageHeader } from "@/modules/admin/components/page-header";
-import { couponsPage } from "@/modules/admin/lib/coupons";
+import {
+  adminCouponsSearch,
+  parseAdminCouponFilters,
+} from "@/modules/admin/lib/order-filters";
 
 export const metadata: Metadata = { title: "Coupons" };
 
@@ -10,6 +13,7 @@ export default async function AdminCouponsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const filters = parseAdminCouponFilters(await searchParams);
   return (
     <>
       <AdminPageHeader
@@ -17,7 +21,7 @@ export default async function AdminCouponsPage({
         title="Coupons"
         description="Discount codes shoppers enter in their bag. A checkout that hasn't been paid yet holds its use until it's cancelled."
       />
-      <CouponsManager initialPage={couponsPage(await searchParams)} />
+      <CouponsManager key={adminCouponsSearch(filters)} initial={filters} />
     </>
   );
 }

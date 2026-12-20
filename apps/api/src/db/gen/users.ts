@@ -126,18 +126,42 @@ export async function deleteStaleGuests(db: Queryable, before: Date | string): P
   return rowCount ?? 0;
 }
 
-// Admin → Settings → Admins: everyone who can use the admin, oldest first.
-export const listAdminsSql = "SELECT id, name, email::text AS email, created_at FROM users\nWHERE role = 'admin' ORDER BY created_at, id";
+// Shoppers and admins. Guests have no email and stay out of the list.
+// pattern is a piece of the name or email.
+export const countRegisteredUsersSql = "SELECT COUNT(*) FROM users\nWHERE role IN ('customer', 'admin')\n  AND ($1::text IS NULL\n       OR name ILIKE $1::text\n       OR email ILIKE $1::text)";
+
+export interface CountRegisteredUsersRow {
+  count: number;
+}
+
+export async function countRegisteredUsers(db: Queryable, pattern: string | null): Promise<CountRegisteredUsersRow | null> {
+  const { rows } = await db.query(countRegisteredUsersSql, [pattern]);
+  return (rows[0] as CountRegisteredUsersRow | undefined) ?? null;
+}
+
+// Admin → Settings → Admins: registered accounts, one page.
+// Guests have no email and never become admins, so they stay out.
+// Sorted by sort (name, role or joined) and dir; newest first by default.
+export const listAdminsSql = "SELECT id, name, email::text AS email, role, created_at FROM users\nWHERE role IN ('customer', 'admin')\n  AND ($1::text IS NULL\n       OR name ILIKE $1::text\n       OR email ILIKE $1::text)\nORDER BY\n    CASE WHEN $2::text = 'name' AND $3::text = 'asc' THEN name END ASC,\n    CASE WHEN $2::text = 'name' AND $3::text = 'desc' THEN name END DESC,\n    CASE WHEN $2::text = 'role' AND $3::text = 'asc' THEN role END ASC,\n    CASE WHEN $2::text = 'role' AND $3::text = 'desc' THEN role END DESC,\n    CASE WHEN $2::text = 'joined' AND $3::text = 'asc' THEN created_at END ASC,\n    created_at DESC, id DESC\nLIMIT $5 OFFSET $4";
+
+export interface ListAdminsParams {
+  pattern: string | null;
+  sort: string;
+  dir: string;
+  page_offset: number;
+  page_limit: number;
+}
 
 export interface ListAdminsRow {
   id: string;
   name: string;
   email: string;
+  role: string;
   created_at: Date;
 }
 
-export async function listAdmins(db: Queryable): Promise<ListAdminsRow[]> {
-  const { rows } = await db.query(listAdminsSql, []);
+export async function listAdmins(db: Queryable, p: ListAdminsParams): Promise<ListAdminsRow[]> {
+  const { rows } = await db.query(listAdminsSql, [p["pattern"], p["sort"], p["dir"], p["page_offset"], p["page_limit"]]);
   return rows as ListAdminsRow[];
 }
 

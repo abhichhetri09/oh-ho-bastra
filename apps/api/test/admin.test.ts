@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { money, safeCell } from "../src/admin/csv";
 import { periods, statusCounts } from "../src/admin/stats";
 import type { User } from "../src/db/gen";
-import { makeUser, setupTestApp, signIn } from "./helpers";
+import { makeGuest, makeUser, setupTestApp, signIn } from "./helpers";
 
 const { http, db, cfg } = setupTestApp();
 
@@ -356,6 +356,7 @@ describe("GET /admin/inventory", () => {
       ["stock=some", "stock must be out, low or in"],
       ["hidden=yes", "hidden must be true or false"],
       [`q=${"a".repeat(101)}`, "q must be at most 100 characters"],
+      ["sort=colour", "sort must be one of name, price, sku, stock"],
     ]) {
       const res = await get(`/inventory?${q}`);
       expect(res.status, q).toBe(400);
@@ -400,6 +401,12 @@ describe("GET /admin/inventory", () => {
     expect(low.body.data.rows.map((r: { sku: string }) => r.sku)).toEqual([
       "LOW-1",
     ]);
+    const byName = await get("/inventory?sort=name&dir=asc");
+    expect(
+      byName.body.data.rows.map(
+        (r: { product_name: string }) => r.product_name,
+      ),
+    ).toEqual(["In Tee", "Low Tee", "Out Tee"]);
     expect(low.body.meta.total).toBe(1);
     expect(low.body.data.counts).toEqual({
       out_of_stock: 1,
@@ -769,7 +776,7 @@ describe("GET /admin/customers", () => {
     expect((await get("/customers?q=50%25")).body.data).toEqual([]);
   });
 
-  it("is one customer with addresses and reviews; admins are not customers", async () => {
+  it("is one registered account with addresses and reviews", async () => {
     const ada = await makeUser(db, { name: "Ada Lovelace" });
     const empty = await get(`/customers/${ada.id}`);
     expect(empty.status).toBe(200);
@@ -793,12 +800,11 @@ describe("GET /admin/customers", () => {
       average_order_value: 1500,
     });
 
-    const missing = await get(`/customers/${adminUser.id}`);
-    expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({
-      success: false,
-      message: "Customer not found",
-      code: "CUSTOMER_NOT_FOUND",
+    const adminAccount = await get(`/customers/${adminUser.id}`);
+    expect(adminAccount.status).toBe(200);
+    expect(adminAccount.body.data).toMatchObject({
+      id: adminUser.id,
+      orders: 0,
     });
   });
 });
@@ -1318,12 +1324,94 @@ describe("admins", () => {
   const del = (id: string) =>
     http().delete(`/api/v1/admin/admins/${id}`).set("Cookie", admin);
 
-  it("lists the admins", async () => {
+  it("lists every registered account, not guests", async () => {
+    const customer = await makeUser(db, { email: "shopper@example.com" });
+    await makeGuest(db);
     const res = await get("/admins");
     expect(res.status).toBe(200);
-    expect(res.body.data.map((a: { id: string }) => a.id)).toEqual([
-      adminUser.id,
+    expect(res.body.message).toBe("Users fetched");
+    expect(res.body.meta).toEqual({
+      total: 2,
+      total_pages: 1,
+      page: 1,
+      limit: 10,
+      offset: 0,
+      admin_count: 1,
+    });
+    expect(res.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: adminUser.id,
+          role: "admin",
+        }),
+        expect.objectContaining({
+          id: customer.id,
+          email: "shopper@example.com",
+          role: "customer",
+        }),
+      ]),
+    );
+    expect(
+      res.body.data.every((u: { role: string }) => u.role !== "guest"),
+    ).toBe(true);
+  });
+
+  it("pages registered accounts 10 at a time", async () => {
+    for (let i = 0; i < 10; i++) {
+      await makeUser(db, { email: `shopper-${i}@example.com` });
+    }
+    const first = await get("/admins");
+    expect(first.status).toBe(200);
+    expect(first.body.data).toHaveLength(10);
+    expect(first.body.meta).toEqual({
+      total: 11,
+      total_pages: 2,
+      page: 1,
+      limit: 10,
+      offset: 0,
+      admin_count: 1,
+    });
+    const second = await get("/admins?page=2");
+    expect(second.status).toBe(200);
+    expect(second.body.data).toHaveLength(1);
+    expect(second.body.meta.page).toBe(2);
+    expect((await get("/admins?page=3")).status).toBe(400);
+    expect((await get("/admins?page=0")).body.code).toBe(
+      "INVALID_PAGE_PARAMETER",
+    );
+  });
+
+  it("searches by name or email and sorts the users", async () => {
+    await makeUser(db, { name: "Zoe", email: "zoe@example.com" });
+    await makeUser(db, {
+      name: "Mika",
+      email: "mika.virtanen@example.com",
+    });
+    const search = await get("/admins?q=virtanen");
+    expect(search.status).toBe(200);
+    expect(search.body.meta.total).toBe(1);
+    expect(search.body.meta.admin_count).toBe(1);
+    expect(search.body.data).toEqual([
+      expect.objectContaining({
+        email: "mika.virtanen@example.com",
+        name: "Mika",
+      }),
     ]);
+    const byName = await get("/admins?sort=name&dir=asc");
+    expect(byName.body.data.map((u: { name: string }) => u.name)).toEqual([
+      "Ada Lovelace",
+      "Mika",
+      "Zoe",
+    ]);
+    const byRole = await get("/admins?sort=role&dir=asc");
+    expect(byRole.body.data[0]).toMatchObject({
+      id: adminUser.id,
+      role: "admin",
+    });
+    expect((await get("/admins?sort=email")).body.message).toBe(
+      "sort must be one of joined, name, role",
+    );
+    expect((await get(`/admins?q=${"a".repeat(101)}`)).status).toBe(400);
   });
 
   it("makes a customer an admin by email, in any case", async () => {
@@ -1332,7 +1420,15 @@ describe("admins", () => {
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ id: ada.id, email: ada.email });
     const list = await get("/admins");
-    expect(list.body.data).toHaveLength(2);
+    expect(list.body.meta.admin_count).toBe(2);
+    expect(
+      list.body.data.filter((u: { role: string }) => u.role === "admin"),
+    ).toHaveLength(2);
+    expect(list.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: ada.id, role: "admin" }),
+      ]),
+    );
   });
 
   it("refuses an unknown email, an admin and a bad email", async () => {

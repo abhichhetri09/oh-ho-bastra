@@ -1208,7 +1208,7 @@ export const adminGetCounts = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Stock by variant
  *
- * One row per variant on sale (hidden=true adds hidden variants and products), lowest stock first, 25 per page, with the count at each stock level. q is a piece of the product name or SKU; category includes its subcategories.
+ * One row per variant on sale (hidden=true adds hidden variants and products), lowest stock first unless sorted otherwise, 25 per page, with the count at each stock level. q is a piece of the product name or SKU; category includes its subcategories.
  */
 export const adminListInventory = <ThrowOnError extends boolean = false>(options?: Options<AdminListInventoryData, ThrowOnError>): RequestResult<AdminListInventoryResponses, AdminListInventoryErrors, ThrowOnError> => (options?.client ?? client).get<AdminListInventoryResponses, AdminListInventoryErrors, ThrowOnError>({
     responseType: 'json',
@@ -1582,9 +1582,9 @@ export const adminSetReferrals = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Admin accounts
+ * Registered accounts
  *
- * Everyone who can use the admin, oldest first.
+ * Every shopper and admin, newest first unless sorted otherwise, 10 per page. q is a piece of the name or email. Guests are not included. meta.admin_count is how many admins there are, search aside.
  */
 export const adminListAdmins = <ThrowOnError extends boolean = false>(options?: Options<AdminListAdminsData, ThrowOnError>): RequestResult<AdminListAdminsResponses, AdminListAdminsErrors, ThrowOnError> => (options?.client ?? client).get<AdminListAdminsResponses, AdminListAdminsErrors, ThrowOnError>({
     responseType: 'json',
@@ -1636,7 +1636,7 @@ export const adminRemoveAdmin = <ThrowOnError extends boolean = false>(options: 
 /**
  * Discount codes
  *
- * Newest first, 20 per page, each with its uses (unpaid checkouts hold theirs until they are cancelled).
+ * Newest first unless sorted otherwise, 20 per page, each with its uses (unpaid checkouts hold theirs until they are cancelled). q is a piece of the code.
  */
 export const adminListCoupons = <ThrowOnError extends boolean = false>(options?: Options<AdminListCouponsData, ThrowOnError>): RequestResult<AdminListCouponsResponses, AdminListCouponsErrors, ThrowOnError> => (options?.client ?? client).get<AdminListCouponsResponses, AdminListCouponsErrors, ThrowOnError>({
     responseType: 'json',
@@ -1945,7 +1945,7 @@ export const getMyCredit = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Referrals
  *
- * Newest first, 20 per page: the referrer, the friend, the order, the status and when it pays out (or did). Abandoned checkouts show as cancelled.
+ * Newest first unless sorted otherwise, 20 per page: the referrer, the friend, the order, the status and when it pays out (or did). Abandoned checkouts show as cancelled. q is a piece of the referrer's name or email, or the friend's email.
  */
 export const adminListReferrals = <ThrowOnError extends boolean = false>(options?: Options<AdminListReferralsData, ThrowOnError>): RequestResult<AdminListReferralsResponses, AdminListReferralsErrors, ThrowOnError> => (options?.client ?? client).get<AdminListReferralsResponses, AdminListReferralsErrors, ThrowOnError>({
     responseType: 'json',

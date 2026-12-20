@@ -1,7 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { AddAdminBodySchema, type AdminUser } from "@repo/types";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import {
+  AddAdminBodySchema,
+  type AdminUser,
+  type AdminUserSort,
+  type SortDir,
+} from "@repo/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,23 +20,61 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { adminAddAdmin, adminRemoveAdmin } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
+import { cn } from "@/lib/utils";
+import { formatOrderDate } from "@/modules/checkout/lib/orders";
 import { useAuth } from "@/providers/auth-provider";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
+import { adminUsersSearch, type AdminUserFilters } from "../lib/order-filters";
 import { useAdminAdmins } from "../queries";
+import { PageNav } from "./page-nav";
+import { SortableHead } from "./sortable-head";
+
+const PATH = "/admin/settings/admins";
+const COLUMNS = 4;
 
 /**
- * Who can use the admin: the list, a form that makes an existing account
- * an admin by email, and removing one (not yourself, never the last).
+ * Every registered account: make a shopper an admin by email or from the
+ * list, and remove an admin (not yourself, never the last).
  */
-export function AdminsManager() {
+export function AdminsManager({ initial }: { initial: AdminUserFilters }) {
   const me = useAuth((s) => s.user);
-  const admins = useAdminAdmins();
+  const [filters, setFilters] = useState(initial);
+  const [search, setSearch] = useState(initial.q);
+  const debounced = useDebouncedValue(search.trim(), 300);
+  const users = useAdminAdmins(filters);
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AdminUser | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    setFilters((f) =>
+      f.q === debounced ? f : { ...f, q: debounced, page: 1 },
+    );
+  }, [debounced]);
+
+  useEffect(() => {
+    window.history.replaceState(null, "", PATH + adminUsersSearch(filters));
+  }, [filters]);
+
+  const outOfRange =
+    users.isError &&
+    getApiError(users.error)?.code === "INVALID_PAGE_PARAMETER";
+  useEffect(() => {
+    if (outOfRange && filters.page > 1) setFilters((f) => ({ ...f, page: 1 }));
+  }, [outOfRange, filters.page]);
 
   const add = useAdminMutation({
     mutationFn: async (body: { email: string }) => {
@@ -76,8 +122,19 @@ export function AdminsManager() {
     });
   }
 
-  const list = admins.data ?? [];
-  const onlyOne = list.length <= 1;
+  const rows = users.data?.data ?? [];
+  const meta = users.data?.meta;
+  const onlyOneAdmin = (meta?.admin_count ?? 0) <= 1;
+  const sortProps = {
+    sort: filters.sort,
+    dir: filters.dir,
+    onSort: (sort: AdminUserSort, dir: SortDir) =>
+      setFilters((f) => ({ ...f, sort, dir, page: 1 })),
+  };
+
+  function openUser(user: AdminUser) {
+    router.push(`/admin/customers/${user.id}`);
+  }
 
   return (
     <div className="space-y-6">
@@ -122,63 +179,191 @@ export function AdminsManager() {
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-panel border border-border bg-card">
-        <p className="eyebrow border-b border-border px-5 py-3">
-          Admins{admins.data ? ` · ${list.length}` : ""}
-        </p>
-        {admins.isPending ? (
-          <div className="space-y-2 p-5">
-            <Skeleton className="h-9" />
-            <Skeleton className="h-9" />
-          </div>
-        ) : admins.isError ? (
-          <p className="p-5 text-[0.8125rem] text-muted-foreground">
-            Couldn&apos;t load the admins.{" "}
+      <div className="space-y-3">
+        <div className="relative">
+          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Name or email"
+            aria-label="Search users"
+            className="h-10 pl-9"
+            maxLength={100}
+          />
+        </div>
+
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          <p className="eyebrow" aria-live="polite">
+            Users{meta ? ` · ${meta.total}` : ""}
+          </p>
+          {filters.q && (
             <button
               type="button"
-              className="underline underline-offset-4"
-              onClick={() => admins.refetch()}
+              onClick={() => {
+                setSearch("");
+                setFilters((f) => ({ ...f, page: 1, q: "" }));
+              }}
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              Try again
+              <XIcon className="size-3" />
+              Clear search
             </button>
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {list.map((admin) => {
-              const isMe = admin.id === me?.id;
-              return (
-                <li
-                  key={admin.id}
-                  className="flex items-center justify-between gap-4 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-[0.8125rem] font-medium">
-                      {admin.name}
-                      {isMe && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          (you)
-                        </span>
-                      )}
+          )}
+        </div>
+
+        <div
+          className={cn(
+            "overflow-hidden rounded-panel border border-border transition-opacity",
+            users.isPlaceholderData && "opacity-60",
+          )}
+        >
+          <Table className="min-w-[36rem]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <SortableHead
+                  field="name"
+                  label="User"
+                  natural="asc"
+                  {...sortProps}
+                />
+                <SortableHead
+                  field="role"
+                  label="Role"
+                  natural="asc"
+                  {...sortProps}
+                />
+                <SortableHead
+                  field="joined"
+                  label="Joined"
+                  isDefault
+                  {...sortProps}
+                />
+                <TableHead className="text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.isPending ? (
+                Array.from({ length: 6 }, (_, i) => (
+                  <TableRow key={i}>
+                    <TableCell colSpan={COLUMNS}>
+                      <Skeleton className="h-10" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : users.isError && !outOfRange ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={COLUMNS} className="py-16 text-center">
+                    <p className="mb-4 text-sm text-muted-foreground">
+                      The users couldn&apos;t load.
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {admin.email}
-                    </p>
-                  </div>
-                  {!isMe && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={onlyOne || remove.isPending}
-                      onClick={() => setRemoving(admin)}
-                    >
-                      Remove
+                    <Button variant="outline" onClick={() => users.refetch()}>
+                      Try again
                     </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                  </TableCell>
+                </TableRow>
+              ) : rows.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={COLUMNS} className="py-16 text-center">
+                    <p className="font-serif text-2xl">
+                      {filters.q ? "No users match." : "No users yet."}
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {filters.q
+                        ? "Try part of a name or an email."
+                        : "They appear here when they sign up."}
+                    </p>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((user) => {
+                  const isMe = user.id === me?.id;
+                  const isAdmin = user.role === "admin";
+                  return (
+                    <TableRow
+                      key={user.id}
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("a, button"))
+                          return;
+                        openUser(user);
+                      }}
+                      className="group cursor-pointer"
+                    >
+                      <TableCell className="max-w-[18rem]">
+                        <Link
+                          href={`/admin/customers/${user.id}`}
+                          className="block outline-none focus-visible:underline"
+                        >
+                          <span className="block truncate group-hover:underline">
+                            {user.name}
+                            {isMe && (
+                              <span className="ml-2 font-normal text-muted-foreground no-underline">
+                                (you)
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate text-[0.6875rem] text-muted-foreground">
+                            {user.email}
+                          </span>
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {isAdmin ? "Admin" : "Customer"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formatOrderDate(user.created_at)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {isAdmin ? (
+                          !isMe && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={onlyOneAdmin || remove.isPending}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRemoving(user);
+                              }}
+                            >
+                              Remove
+                            </Button>
+                          )
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={add.isPending}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              add.mutate({ email: user.email });
+                            }}
+                          >
+                            Make admin
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {meta && (
+          <PageNav
+            page={meta.page}
+            totalPages={meta.total_pages}
+            href={(page) => PATH + adminUsersSearch({ ...filters, page })}
+            onPage={(page) => {
+              setFilters((f) => ({ ...f, page }));
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
         )}
       </div>
 

@@ -109,12 +109,19 @@ LIMIT 100;
 -- Admin
 
 -- name: CountReferrals :one
+-- pattern is a piece of the referrer's name or email, or the friend's email.
 SELECT COUNT(*) FROM referrals r
-WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text);
+JOIN users u ON u.id = r.referrer_id
+WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(pattern)::text IS NULL
+       OR u.name ILIKE sqlc.narg(pattern)::text
+       OR u.email ILIKE sqlc.narg(pattern)::text
+       OR r.friend_email ILIKE sqlc.narg(pattern)::text);
 
 -- name: AdminListReferrals :many
--- Every referral, newest first: who referred whom, the order, and when it
--- pays out (or did).
+-- Every referral: who referred whom, the order, and when it pays out (or did).
+-- Sorted by sort (created, referrer, friend, credit or status) and dir;
+-- newest first by default. pattern is a piece of a name or email.
 SELECT r.id, r.status, r.reward, r.discount, r.friend_email, r.created_at, r.settled_at,
        (o.delivered_at + make_interval(days => r.pay_after_days))::timestamptz AS payout_at,
        u.id AS referrer_id, u.name AS referrer_name, u.email AS referrer_email,
@@ -123,5 +130,19 @@ FROM referrals r
 JOIN users u ON u.id = r.referrer_id
 JOIN orders o ON o.id = r.order_id
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
-ORDER BY r.created_at DESC, r.id DESC
-LIMIT $1 OFFSET $2;
+  AND (sqlc.narg(pattern)::text IS NULL
+       OR u.name ILIKE sqlc.narg(pattern)::text
+       OR u.email ILIKE sqlc.narg(pattern)::text
+       OR r.friend_email ILIKE sqlc.narg(pattern)::text)
+ORDER BY
+    CASE WHEN @sort::text = 'referrer' AND @dir::text = 'asc' THEN u.name END ASC,
+    CASE WHEN @sort::text = 'referrer' AND @dir::text = 'desc' THEN u.name END DESC,
+    CASE WHEN @sort::text = 'friend' AND @dir::text = 'asc' THEN r.friend_email END ASC,
+    CASE WHEN @sort::text = 'friend' AND @dir::text = 'desc' THEN r.friend_email END DESC,
+    CASE WHEN @sort::text = 'credit' AND @dir::text = 'asc' THEN r.reward END ASC,
+    CASE WHEN @sort::text = 'credit' AND @dir::text = 'desc' THEN r.reward END DESC,
+    CASE WHEN @sort::text = 'status' AND @dir::text = 'asc' THEN r.status END ASC,
+    CASE WHEN @sort::text = 'status' AND @dir::text = 'desc' THEN r.status END DESC,
+    CASE WHEN @sort::text = 'created' AND @dir::text = 'asc' THEN r.created_at END ASC,
+    r.created_at DESC, r.id DESC
+LIMIT @page_limit OFFSET @page_offset;

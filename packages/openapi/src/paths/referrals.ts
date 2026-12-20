@@ -73,12 +73,15 @@ export function registerReferralPaths() {
     tag: "Admin",
     summary: "Referrals",
     description:
-      "Newest first, 20 per page: the referrer, the friend, the order, the status and when it pays out (or did). Abandoned checkouts show as cancelled.",
+      "Newest first unless sorted otherwise, 20 per page: the referrer, the friend, the order, the status and when it pays out (or did). Abandoned checkouts show as cancelled. q is a piece of the referrer's name or email, or the friend's email.",
     auth: "admin",
     request: {
       query: z.object({
         page: z.int().min(1).max(100_000).optional(),
         status: schemas.ReferralStatusSchema.optional(),
+        q: z.string().max(100).optional(),
+        sort: schemas.ReferralSortSchema.optional(),
+        dir: schemas.SortDirSchema.optional(),
       }),
     },
     success: {
@@ -87,7 +90,7 @@ export function registerReferralPaths() {
       schema: schemas.AdminReferralListResponseSchema,
     },
     errors: {
-      400: "Invalid page (INVALID_PAGE_PARAMETER) or status (INVALID_QUERY_PARAMETER)",
+      400: "Invalid page (INVALID_PAGE_PARAMETER) or search or status (INVALID_QUERY_PARAMETER)",
     },
   });
 

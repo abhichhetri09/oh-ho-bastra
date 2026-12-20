@@ -30,16 +30,22 @@ import {
 import { adminKeys } from "./keys";
 import { adminProductsQuery, type AdminProductFilters } from "./lib/filters";
 import {
+  adminCouponsQuery,
   adminCustomersQuery,
   adminEmailsQuery,
   adminInventoryQuery,
   adminOrdersQuery,
+  adminReferralsQuery,
   adminReviewsQuery,
+  adminUsersQuery,
+  type AdminCouponFilters,
   type AdminCustomerFilters,
   type AdminEmailFilters,
   type AdminInventoryFilters,
   type AdminOrderFilters,
+  type AdminReferralFilters,
   type AdminReviewFilters,
+  type AdminUserFilters,
 } from "./lib/order-filters";
 
 /** The dashboard for a range; the last range stays up while the next loads. */
@@ -271,12 +277,12 @@ export function useAdminInventory(filters: AdminInventoryFilters) {
 }
 
 /** One page of the discount codes; the last page stays up while the next loads. */
-export function useAdminCoupons(page: number) {
+export function useAdminCoupons(filters: AdminCouponFilters) {
   return useQuery({
-    queryKey: adminKeys.couponList(page),
+    queryKey: adminKeys.couponList(filters),
     queryFn: async ({ signal }) => {
       const { data } = await adminListCoupons({
-        query: { page },
+        query: adminCouponsQuery(filters),
         signal,
         throwOnError: true,
       });
@@ -326,12 +332,12 @@ export function useAdminSearch(q: string) {
 }
 
 /** One page of referrals; the last page stays up while the next loads. */
-export function useAdminReferrals(page: number) {
+export function useAdminReferrals(filters: AdminReferralFilters) {
   return useQuery({
-    queryKey: adminKeys.referralList(page),
+    queryKey: adminKeys.referralList(filters),
     queryFn: async ({ signal }) => {
       const { data } = await adminListReferrals({
-        query: { page },
+        query: adminReferralsQuery(filters),
         signal,
         throwOnError: true,
       });
@@ -374,12 +380,18 @@ export function useCreditAccount(id: string | null) {
   });
 }
 
-export function useAdminAdmins() {
+/** One page of registered accounts; the last page stays up while the next loads. */
+export function useAdminAdmins(filters: AdminUserFilters) {
   return useQuery({
-    queryKey: adminKeys.admins(),
+    queryKey: adminKeys.adminList(filters),
     queryFn: async ({ signal }) => {
-      const { data } = await adminListAdmins({ signal, throwOnError: true });
-      return data.data;
+      const { data } = await adminListAdmins({
+        query: adminUsersQuery(filters),
+        signal,
+        throwOnError: true,
+      });
+      return data;
     },
+    placeholderData: keepPreviousData,
   });
 }

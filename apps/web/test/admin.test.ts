@@ -29,6 +29,12 @@ import {
   adminOrdersQuery,
   adminCustomersQuery,
   adminCustomersSearch,
+  adminUsersQuery,
+  adminUsersSearch,
+  adminCouponsQuery,
+  adminCouponsSearch,
+  adminReferralsQuery,
+  adminReferralsSearch,
   adminOrdersSearch,
   adminReviewsQuery,
   adminReviewsSearch,
@@ -38,6 +44,9 @@ import {
   adminInventoryQuery,
   adminInventorySearch,
   parseAdminCustomerFilters,
+  parseAdminUserFilters,
+  parseAdminCouponFilters,
+  parseAdminReferralFilters,
   parseAdminEmailFilters,
   parseAdminInventoryFilters,
   parseAdminOrderFilters,
@@ -325,6 +334,8 @@ describe("admin order and review filters", () => {
       stock: "low",
       category: "shoes",
       hidden: true,
+      sort: "",
+      dir: "desc",
     });
     expect(adminInventoryQuery(f)).toEqual({
       page: 2,
@@ -359,6 +370,56 @@ describe("admin order and review filters", () => {
     expect(adminCustomersQuery(f)).toEqual({ page: 3, q: "ada" });
     expect(adminCustomersSearch(f)).toBe("?q=ada&page=3");
     expect(adminCustomersSearch(parseAdminCustomerFilters({}))).toBe("");
+  });
+
+  test("users: parse, query and URL", () => {
+    const f = parseAdminUserFilters({
+      q: " ada ",
+      page: "2",
+      sort: "name",
+      dir: "asc",
+    });
+    expect(f).toEqual({ page: 2, q: "ada", sort: "name", dir: "asc" });
+    expect(adminUsersQuery(f)).toEqual({
+      page: 2,
+      q: "ada",
+      sort: "name",
+      dir: "asc",
+    });
+    expect(adminUsersSearch(f)).toBe("?q=ada&sort=name&dir=asc&page=2");
+    expect(adminUsersSearch(parseAdminUserFilters({}))).toBe("");
+    expect(parseAdminUserFilters({ sort: "email" }).sort).toBe("");
+  });
+
+  test("coupons: parse, query and URL", () => {
+    const f = parseAdminCouponFilters({
+      q: " SAVE ",
+      page: "2",
+      sort: "code",
+      dir: "asc",
+    });
+    expect(f).toEqual({ page: 2, q: "SAVE", sort: "code", dir: "asc" });
+    expect(adminCouponsQuery(f)).toEqual({
+      page: 2,
+      q: "SAVE",
+      sort: "code",
+      dir: "asc",
+    });
+    expect(adminCouponsSearch(f)).toBe("?q=SAVE&sort=code&dir=asc&page=2");
+    expect(adminCouponsSearch(parseAdminCouponFilters({}))).toBe("");
+  });
+
+  test("referrals: parse, query and URL", () => {
+    const f = parseAdminReferralFilters({ q: " rita ", sort: "credit" });
+    expect(f).toEqual({ page: 1, q: "rita", sort: "credit", dir: "desc" });
+    expect(adminReferralsQuery(f)).toEqual({
+      page: 1,
+      q: "rita",
+      sort: "credit",
+      dir: "desc",
+    });
+    expect(adminReferralsSearch(f)).toBe("?q=rita&sort=credit&dir=desc");
+    expect(adminReferralsSearch(parseAdminReferralFilters({}))).toBe("");
   });
 
   test("reviews: parse, query and URL", () => {

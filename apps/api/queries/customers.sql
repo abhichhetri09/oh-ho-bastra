@@ -61,7 +61,7 @@ CROSS JOIN LATERAL (
       AND o.status <> 'pending'
       AND NOT (o.status = 'cancelled' AND o.paid_at IS NULL)
 ) s
-WHERE u.id = $1 AND u.role = 'customer';
+WHERE u.id = $1 AND u.role IN ('customer', 'admin');
 
 -- name: AdminCustomerReviews :many
 SELECT r.id, r.rating, r.title, r.body, r.status, r.created_at,

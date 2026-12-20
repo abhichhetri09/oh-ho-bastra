@@ -101,7 +101,7 @@ export function registerAdminPaths() {
     tag: "Admin",
     summary: "Stock by variant",
     description:
-      "One row per variant on sale (hidden=true adds hidden variants and products), lowest stock first, 25 per page, with the count at each stock level. q is a piece of the product name or SKU; category includes its subcategories.",
+      "One row per variant on sale (hidden=true adds hidden variants and products), lowest stock first unless sorted otherwise, 25 per page, with the count at each stock level. q is a piece of the product name or SKU; category includes its subcategories.",
     auth: "admin",
     request: {
       query: z.object({
@@ -110,6 +110,8 @@ export function registerAdminPaths() {
         category: z.string().optional().describe("A category slug"),
         stock: schemas.StockLevelSchema.optional(),
         hidden: z.boolean().optional(),
+        sort: schemas.InventorySortSchema.optional(),
+        dir: schemas.SortDirSchema.optional(),
       }),
     },
     success: {
@@ -549,13 +551,25 @@ export function registerAdminPaths() {
     path: "/api/v1/admin/admins",
     operationId: "adminListAdmins",
     tag: "Admin",
-    summary: "Admin accounts",
-    description: "Everyone who can use the admin, oldest first.",
+    summary: "Registered accounts",
+    description:
+      "Every shopper and admin, newest first unless sorted otherwise, 10 per page. q is a piece of the name or email. Guests are not included. meta.admin_count is how many admins there are, search aside.",
     auth: "admin",
+    request: {
+      query: z.object({
+        page,
+        q: z.string().max(100).optional(),
+        sort: schemas.AdminUserSortSchema.optional(),
+        dir: schemas.SortDirSchema.optional(),
+      }),
+    },
     success: {
       status: 200,
-      description: "Admins fetched",
+      description: "Users fetched",
       schema: schemas.AdminUserListResponseSchema,
+    },
+    errors: {
+      400: "Invalid page or search (INVALID_PAGE_PARAMETER, INVALID_QUERY_PARAMETER)",
     },
   });
 

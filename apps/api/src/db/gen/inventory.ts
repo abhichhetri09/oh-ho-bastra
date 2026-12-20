@@ -27,8 +27,9 @@ export async function adminInventoryCounts(db: Queryable, p: AdminInventoryCount
   return (rows[0] as AdminInventoryCountsRow | undefined) ?? null;
 }
 
-// Lowest stock first.
-export const adminInventorySql = "WITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $2::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT\n    pv.id AS variant_id,\n    p.id AS product_id,\n    p.name AS product_name,\n    pv.sku,\n    pv.stock,\n    pv.selling_price,\n    pv.is_active,\n    p.is_active AS product_active,\n    COALESCE(pv.images[1], p.images[1], '')::text AS image,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = pv.id\n    ) AS options\nFROM product_variants pv\nJOIN products p ON p.id = pv.product_id\nWHERE ($1::text IS NULL\n       OR p.name ILIKE $1::text\n       OR pv.sku ILIKE $1::text)\n  AND ($2::text IS NULL OR p.category_id IN (SELECT id FROM subtree))\n  AND ($3::bool OR (pv.is_active AND p.is_active))\n  AND ($4::text IS NULL\n       OR ($4::text = 'out' AND pv.stock = 0)\n       OR ($4::text = 'low' AND pv.stock BETWEEN 1 AND $5::int)\n       OR ($4::text = 'in' AND pv.stock > $5::int))\nORDER BY pv.stock, p.name, pv.id\nLIMIT $7 OFFSET $6";
+// Sorted by sort (stock, name, sku or price) and dir; lowest stock first
+// by default.
+export const adminInventorySql = "WITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $2::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT\n    pv.id AS variant_id,\n    p.id AS product_id,\n    p.name AS product_name,\n    pv.sku,\n    pv.stock,\n    pv.selling_price,\n    pv.is_active,\n    p.is_active AS product_active,\n    COALESCE(pv.images[1], p.images[1], '')::text AS image,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = pv.id\n    ) AS options\nFROM product_variants pv\nJOIN products p ON p.id = pv.product_id\nWHERE ($1::text IS NULL\n       OR p.name ILIKE $1::text\n       OR pv.sku ILIKE $1::text)\n  AND ($2::text IS NULL OR p.category_id IN (SELECT id FROM subtree))\n  AND ($3::bool OR (pv.is_active AND p.is_active))\n  AND ($4::text IS NULL\n       OR ($4::text = 'out' AND pv.stock = 0)\n       OR ($4::text = 'low' AND pv.stock BETWEEN 1 AND $5::int)\n       OR ($4::text = 'in' AND pv.stock > $5::int))\nORDER BY\n    CASE WHEN $6::text = 'name' AND $7::text = 'asc' THEN p.name END ASC,\n    CASE WHEN $6::text = 'name' AND $7::text = 'desc' THEN p.name END DESC,\n    CASE WHEN $6::text = 'sku' AND $7::text = 'asc' THEN pv.sku END ASC,\n    CASE WHEN $6::text = 'sku' AND $7::text = 'desc' THEN pv.sku END DESC,\n    CASE WHEN $6::text = 'price' AND $7::text = 'asc' THEN pv.selling_price END ASC,\n    CASE WHEN $6::text = 'price' AND $7::text = 'desc' THEN pv.selling_price END DESC,\n    CASE WHEN $6::text = 'stock' AND $7::text = 'desc' THEN pv.stock END DESC,\n    pv.stock, p.name, pv.id\nLIMIT $9 OFFSET $8";
 
 export interface AdminInventoryParams {
   pattern: string | null;
@@ -36,6 +37,8 @@ export interface AdminInventoryParams {
   include_hidden: boolean;
   stock: string | null;
   low_threshold: number;
+  sort: string;
+  dir: string;
   page_offset: number;
   page_limit: number;
 }
@@ -54,6 +57,6 @@ export interface AdminInventoryRow {
 }
 
 export async function adminInventory(db: Queryable, p: AdminInventoryParams): Promise<AdminInventoryRow[]> {
-  const { rows } = await db.query(adminInventorySql, [p["pattern"], p["category_slug"], p["include_hidden"], p["stock"], p["low_threshold"], p["page_offset"], p["page_limit"]]);
+  const { rows } = await db.query(adminInventorySql, [p["pattern"], p["category_slug"], p["include_hidden"], p["stock"], p["low_threshold"], p["sort"], p["dir"], p["page_offset"], p["page_limit"]]);
   return rows as AdminInventoryRow[];
 }

@@ -57,6 +57,7 @@ import {
   countAdminCustomers,
   countAdminOrders,
   countAdmins,
+  countRegisteredUsers,
   getUserByEmail,
   getUserByID,
   listAdmins,
@@ -96,6 +97,7 @@ import { normalizeEmail } from "../auth/session";
 
 const ORDERS_PAGE_SIZE = 20;
 const CUSTOMERS_PAGE_SIZE = 20;
+const ADMINS_PAGE_SIZE = 10;
 const INVENTORY_PAGE_SIZE = 25;
 /** searchLimit is how many of each kind the command palette shows. */
 const SEARCH_LIMIT = 5;
@@ -109,7 +111,22 @@ const CUSTOMER_SORTS = {
   spend: "desc",
 } as const;
 
+/** userSorts are the sortable fields and their natural direction. */
+const USER_SORTS = {
+  joined: "desc",
+  name: "asc",
+  role: "asc",
+} as const;
+
 const STOCK_LEVELS = ["out", "low", "in"];
+
+/** inventorySorts are the sortable fields and their natural direction. */
+const INVENTORY_SORTS = {
+  stock: "asc",
+  name: "asc",
+  sku: "asc",
+  price: "asc",
+} as const;
 
 /**
  * Go trimmed the theme and checked required before oneof, so a blank theme
@@ -291,6 +308,8 @@ export function adminRoutes(api: Group, deps: Deps) {
       return;
     }
     const hidden = hiddenParam === "true";
+    const sort = parseSort(req, res, INVENTORY_SORTS, "stock");
+    if (sort === null) return;
 
     const counts = must(
       await adminInventoryCounts(db, {
@@ -317,6 +336,8 @@ export function adminRoutes(api: Group, deps: Deps) {
             include_hidden: hidden,
             stock,
             low_threshold: LOW_STOCK_THRESHOLD,
+            sort: sort.field,
+            dir: sort.dir,
             page_limit: INVENTORY_PAGE_SIZE,
             page_offset: offset(page, INVENTORY_PAGE_SIZE),
           })
@@ -543,8 +564,8 @@ export function adminRoutes(api: Group, deps: Deps) {
   });
 
   /**
-   * GetCustomer is one customer account with their totals, saved addresses
-   * and latest reviews; admins aren't customers (404). Their orders come
+   * GetCustomer is one registered account with their totals, saved addresses
+   * and latest reviews. Guests are not included (404). Their orders come
    * from the orders list (?customer=).
    */
   admin.get("/customers/:userID", async (req, res) => {
@@ -702,9 +723,40 @@ export function adminRoutes(api: Group, deps: Deps) {
     );
   });
 
-  /** ListAdmins is every account that can use the admin, oldest first. */
-  admin.get("/admins", async (_req, res) => {
-    ok(res, 200, "Admins fetched", await listAdmins(db));
+  /**
+   * ListAdmins is every registered account, newest first unless sorted
+   * otherwise, searched by a piece of the name or email, 10 per page.
+   * meta.admin_count is how many admins there are, search aside.
+   */
+  admin.get("/admins", async (req, res) => {
+    const page = parsePage(req, res);
+    if (page === null) return;
+    const q = searchQuery(req, res);
+    if (q === null) return;
+    const pattern = q !== "" ? containsPattern(q) : null;
+    const sort = parseSort(req, res, USER_SORTS, "joined");
+    if (sort === null) return;
+
+    const [counted, admins] = await Promise.all([
+      countRegisteredUsers(db, pattern),
+      countAdmins(db),
+    ]);
+    const total = must(counted).count;
+    if (!checkPageInRange(res, page, total, ADMINS_PAGE_SIZE)) return;
+    const users =
+      total > 0
+        ? await listAdmins(db, {
+            pattern,
+            sort: sort.field,
+            dir: sort.dir,
+            page_limit: ADMINS_PAGE_SIZE,
+            page_offset: offset(page, ADMINS_PAGE_SIZE),
+          })
+        : [];
+    ok(res, 200, "Users fetched", users.map(adminUser), {
+      ...paginationMeta(total, page, ADMINS_PAGE_SIZE),
+      admin_count: must(admins).count,
+    });
   });
 
   /**
@@ -764,12 +816,15 @@ export function adminRoutes(api: Group, deps: Deps) {
   });
 }
 
-/** An admin as the admins list shows them. */
-function adminUser(u: Pick<User, "id" | "name" | "email" | "created_at">) {
+/** A registered account as the admins list shows them. */
+function adminUser(
+  u: Pick<User, "id" | "name" | "email" | "role" | "created_at">,
+) {
   return {
     id: u.id,
     name: u.name,
     email: u.email ?? "",
+    role: u.role,
     created_at: u.created_at,
   };
 }

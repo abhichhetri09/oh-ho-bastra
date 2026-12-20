@@ -567,6 +567,26 @@ export const CustomerSortSchema = z
   .meta({ id: "CustomerSort", description: "joined by default" });
 export type CustomerSort = z.infer<typeof CustomerSortSchema>;
 
+export const AdminUserSortSchema = z
+  .enum(["joined", "name", "role"])
+  .meta({ id: "AdminUserSort", description: "joined by default" });
+export type AdminUserSort = z.infer<typeof AdminUserSortSchema>;
+
+export const CouponSortSchema = z
+  .enum(["created", "code", "value", "min", "uses"])
+  .meta({ id: "CouponSort", description: "created by default" });
+export type CouponSort = z.infer<typeof CouponSortSchema>;
+
+export const ReferralSortSchema = z
+  .enum(["created", "referrer", "friend", "credit", "status"])
+  .meta({ id: "ReferralSort", description: "created by default" });
+export type ReferralSort = z.infer<typeof ReferralSortSchema>;
+
+export const InventorySortSchema = z
+  .enum(["stock", "name", "sku", "price"])
+  .meta({ id: "InventorySort", description: "stock by default" });
+export type InventorySort = z.infer<typeof InventorySortSchema>;
+
 export const AdminSearchSchema = z
   .object({
     orders: z.array(AdminOrderRowSchema),
@@ -592,14 +612,22 @@ export const AdminUserSchema = z
     id: Uuid,
     name: z.string(),
     email: z.string(),
+    role: z.enum(["admin", "customer"]),
     created_at: Timestamp,
   })
-  .meta({ id: "AdminUser", description: "An account that can use the admin." });
+  .meta({
+    id: "AdminUser",
+    description:
+      "A registered account: a shopper, or someone who can use the admin.",
+  });
 export type AdminUser = z.infer<typeof AdminUserSchema>;
 
-export const AdminUserListResponseSchema = successResponse(
-  z.array(AdminUserSchema),
-).meta({ id: "AdminUserListResponse" });
+export const AdminUserListResponseSchema = MessageResponseSchema.extend({
+  data: z.array(AdminUserSchema),
+  meta: PaginationMetaSchema.extend({
+    admin_count: z.int().nonnegative(),
+  }),
+}).meta({ id: "AdminUserListResponse" });
 
 export const AdminUserResponseSchema = successResponse(AdminUserSchema).meta({
   id: "AdminUserResponse",

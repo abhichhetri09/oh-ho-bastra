@@ -4,8 +4,11 @@ import type {
   AdminCustomerFilters,
   AdminEmailFilters,
   AdminInventoryFilters,
+  AdminCouponFilters,
   AdminOrderFilters,
+  AdminReferralFilters,
   AdminReviewFilters,
+  AdminUserFilters,
 } from "./lib/order-filters";
 
 // Admin data is the same for every admin, so the keys carry no user id.
@@ -45,10 +48,14 @@ export const adminKeys = {
     [...adminKeys.customers(), "list", filters] as const,
   customer: (id: string) => [...adminKeys.customers(), "detail", id] as const,
   admins: () => [...adminKeys.all, "admins"] as const,
+  adminList: (filters: AdminUserFilters) =>
+    [...adminKeys.admins(), "list", filters] as const,
   coupons: () => [...adminKeys.all, "coupons"] as const,
-  couponList: (page: number) => [...adminKeys.coupons(), page] as const,
+  couponList: (filters: AdminCouponFilters) =>
+    [...adminKeys.coupons(), "list", filters] as const,
   referrals: () => [...adminKeys.all, "referrals"] as const,
-  referralList: (page: number) => [...adminKeys.referrals(), page] as const,
+  referralList: (filters: AdminReferralFilters) =>
+    [...adminKeys.referrals(), "list", filters] as const,
   credit: () => [...adminKeys.all, "credit"] as const,
   creditSearch: (q: string) => [...adminKeys.credit(), "search", q] as const,
   creditAccount: (id: string) =>

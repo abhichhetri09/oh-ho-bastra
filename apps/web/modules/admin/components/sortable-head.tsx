@@ -30,7 +30,7 @@ export function SortableHead<F extends string>({
   className?: string;
 }) {
   const active = sort === field || (sort === "" && isDefault);
-  const current: SortDir = sort === "" ? "desc" : dir;
+  const current: SortDir = sort === "" ? natural : dir;
   const Arrow = current === "asc" ? ArrowUpIcon : ArrowDownIcon;
   return (
     <TableHead

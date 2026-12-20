@@ -876,6 +876,27 @@ describe("admin coupons", () => {
     );
   });
 
+  it("searches by code and sorts the coupons", async () => {
+    await makeCoupon({ code: "SAVE10", value: 10 });
+    await makeCoupon({ code: "SAVE20", value: 20 });
+    await makeCoupon({ code: "WELCOME", value: 5 });
+    const search = await as("get", "?q=save");
+    expect(search.status).toBe(200);
+    expect(search.body.meta.total).toBe(2);
+    expect(
+      search.body.data.map((c: { code: string }) => c.code).sort(),
+    ).toEqual(["SAVE10", "SAVE20"]);
+    const byCode = await as("get", "?sort=code&dir=asc");
+    expect(byCode.body.data.map((c: { code: string }) => c.code)).toEqual([
+      "SAVE10",
+      "SAVE20",
+      "WELCOME",
+    ]);
+    expect((await as("get", "?sort=status")).body.message).toBe(
+      "sort must be one of code, created, min, uses, value",
+    );
+  });
+
   it("replaces a coupon", async () => {
     const coupon = await makeCoupon({ max_redemptions: 5 });
     await makeCoupon({ code: "TAKEN" });

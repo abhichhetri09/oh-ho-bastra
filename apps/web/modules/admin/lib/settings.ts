@@ -66,7 +66,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     label: "Admins",
     hint: "Who can use the admin",
     description:
-      "Everyone who can manage the store. To add someone, they sign up as a shopper first, then you add their email here.",
+      "Every registered account. Make a shopper an admin, or remove an admin. They need to have signed up first.",
   },
 ];
 

@@ -1,7 +1,11 @@
 import type {
+  AdminUserSort,
+  CouponSort,
   CustomerSort,
   EmailStatus,
+  InventorySort,
   OrderSort,
+  ReferralSort,
   SortDir,
   OrderStatus,
   ReviewStatus,
@@ -166,6 +170,39 @@ export function adminCustomersSearch(f: AdminCustomerFilters): string {
   ]);
 }
 
+const USER_SORTS: AdminUserSort[] = ["joined", "name", "role"];
+
+/** The settings users table's state, mirrored in its URL. */
+export type AdminUserFilters = {
+  page: number;
+  q: string;
+} & TableSort<AdminUserSort>;
+
+export function parseAdminUserFilters(params: Params): AdminUserFilters {
+  return {
+    page: pageOf(params),
+    q: first(params.q).slice(0, 100),
+    ...sortOf(params, USER_SORTS),
+  };
+}
+
+export function adminUsersQuery(f: AdminUserFilters) {
+  return {
+    page: f.page,
+    ...(f.q && { q: f.q }),
+    ...(f.sort && { sort: f.sort, dir: f.dir }),
+  };
+}
+
+export function adminUsersSearch(f: AdminUserFilters): string {
+  return searchOf([
+    ["q", f.q],
+    ["sort", f.sort],
+    ["dir", f.sort ? f.dir : ""],
+    ["page", f.page],
+  ]);
+}
+
 /** The moderation list's state, mirrored in its URL. */
 export type AdminReviewFilters = {
   page: number;
@@ -202,6 +239,8 @@ export function adminReviewsSearch(f: AdminReviewFilters): string {
 
 const STOCK_LEVELS: StockLevel[] = ["out", "low", "in"];
 
+const INVENTORY_SORTS: InventorySort[] = ["stock", "name", "sku", "price"];
+
 /** The inventory table's state, mirrored in its URL. */
 export type AdminInventoryFilters = {
   page: number;
@@ -210,7 +249,7 @@ export type AdminInventoryFilters = {
   category: string;
   /** Hidden variants and products too. */
   hidden: boolean;
-};
+} & TableSort<InventorySort>;
 
 export function parseAdminInventoryFilters(
   params: Params,
@@ -222,6 +261,7 @@ export function parseAdminInventoryFilters(
     stock: STOCK_LEVELS.includes(stock) ? stock : "",
     category: first(params.category),
     hidden: first(params.hidden) === "true",
+    ...sortOf(params, INVENTORY_SORTS),
   };
 }
 
@@ -232,6 +272,7 @@ export function adminInventoryQuery(f: AdminInventoryFilters) {
     ...(f.stock && { stock: f.stock }),
     ...(f.category && { category: f.category }),
     ...(f.hidden && { hidden: true }),
+    ...(f.sort && { sort: f.sort, dir: f.dir }),
   };
 }
 
@@ -241,6 +282,82 @@ export function adminInventorySearch(f: AdminInventoryFilters): string {
     ["q", f.q],
     ["category", f.category],
     ["hidden", f.hidden ? "true" : ""],
+    ["sort", f.sort],
+    ["dir", f.sort ? f.dir : ""],
+    ["page", f.page],
+  ]);
+}
+
+const COUPON_SORTS: CouponSort[] = ["created", "code", "value", "min", "uses"];
+
+/** The coupons table's state, mirrored in its URL. */
+export type AdminCouponFilters = {
+  page: number;
+  q: string;
+} & TableSort<CouponSort>;
+
+export function parseAdminCouponFilters(params: Params): AdminCouponFilters {
+  return {
+    page: pageOf(params),
+    q: first(params.q).slice(0, 100),
+    ...sortOf(params, COUPON_SORTS),
+  };
+}
+
+export function adminCouponsQuery(f: AdminCouponFilters) {
+  return {
+    page: f.page,
+    ...(f.q && { q: f.q }),
+    ...(f.sort && { sort: f.sort, dir: f.dir }),
+  };
+}
+
+export function adminCouponsSearch(f: AdminCouponFilters): string {
+  return searchOf([
+    ["q", f.q],
+    ["sort", f.sort],
+    ["dir", f.sort ? f.dir : ""],
+    ["page", f.page],
+  ]);
+}
+
+const REFERRAL_SORTS: ReferralSort[] = [
+  "created",
+  "referrer",
+  "friend",
+  "credit",
+  "status",
+];
+
+/** The referrals table's state, mirrored in its URL. */
+export type AdminReferralFilters = {
+  page: number;
+  q: string;
+} & TableSort<ReferralSort>;
+
+export function parseAdminReferralFilters(
+  params: Params,
+): AdminReferralFilters {
+  return {
+    page: pageOf(params),
+    q: first(params.q).slice(0, 100),
+    ...sortOf(params, REFERRAL_SORTS),
+  };
+}
+
+export function adminReferralsQuery(f: AdminReferralFilters) {
+  return {
+    page: f.page,
+    ...(f.q && { q: f.q }),
+    ...(f.sort && { sort: f.sort, dir: f.dir }),
+  };
+}
+
+export function adminReferralsSearch(f: AdminReferralFilters): string {
+  return searchOf([
+    ["q", f.q],
+    ["sort", f.sort],
+    ["dir", f.sort ? f.dir : ""],
     ["page", f.page],
   ]);
 }

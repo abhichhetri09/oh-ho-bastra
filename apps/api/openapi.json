@@ -5033,6 +5033,16 @@
         ],
         "description": "None, 1 to 5, or more than 5"
       },
+      "InventorySort": {
+        "type": "string",
+        "enum": [
+          "stock",
+          "name",
+          "sku",
+          "price"
+        ],
+        "description": "stock by default"
+      },
       "AdminEmailListResponse": {
         "type": "object",
         "properties": {
@@ -6477,12 +6487,50 @@
             "items": {
               "$ref": "#/components/schemas/AdminUser"
             }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "total_pages": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "page": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "admin_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "total",
+              "total_pages",
+              "page",
+              "limit",
+              "offset",
+              "admin_count"
+            ]
           }
         },
         "required": [
           "success",
           "message",
-          "data"
+          "data",
+          "meta"
         ]
       },
       "AdminUser": {
@@ -6498,6 +6546,13 @@
           "email": {
             "type": "string"
           },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "customer"
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -6507,9 +6562,19 @@
           "id",
           "name",
           "email",
+          "role",
           "created_at"
         ],
-        "description": "An account that can use the admin."
+        "description": "A registered account: a shopper, or someone who can use the admin."
+      },
+      "AdminUserSort": {
+        "type": "string",
+        "enum": [
+          "joined",
+          "name",
+          "role"
+        ],
+        "description": "joined by default"
       },
       "AdminUserResponse": {
         "type": "object",
@@ -6661,6 +6726,17 @@
           "fixed"
         ],
         "description": "percent: value is 1–100 (%); fixed: value is cents off"
+      },
+      "CouponSort": {
+        "type": "string",
+        "enum": [
+          "created",
+          "code",
+          "value",
+          "min",
+          "uses"
+        ],
+        "description": "created by default"
       },
       "AdminCouponResponse": {
         "type": "object",
@@ -7577,6 +7653,17 @@
           "order_number",
           "order_status"
         ]
+      },
+      "ReferralSort": {
+        "type": "string",
+        "enum": [
+          "created",
+          "referrer",
+          "friend",
+          "credit",
+          "status"
+        ],
+        "description": "created by default"
       },
       "CreditCustomerListResponse": {
         "type": "object",
@@ -13796,7 +13883,7 @@
           "Admin"
         ],
         "summary": "Stock by variant",
-        "description": "One row per variant on sale (hidden=true adds hidden variants and products), lowest stock first, 25 per page, with the count at each stock level. q is a piece of the product name or SKU; category includes its subcategories.",
+        "description": "One row per variant on sale (hidden=true adds hidden variants and products), lowest stock first unless sorted otherwise, 25 per page, with the count at each stock level. q is a piece of the product name or SKU; category includes its subcategories.",
         "security": [
           {
             "accessTokenCookie": []
@@ -13847,6 +13934,23 @@
             },
             "required": false,
             "name": "hidden",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/InventorySort"
+            },
+            "required": false,
+            "description": "stock by default",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SortDir"
+            },
+            "required": false,
+            "name": "dir",
             "in": "query"
           }
         ],
@@ -15792,20 +15896,68 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Admin accounts",
-        "description": "Everyone who can use the admin, oldest first.",
+        "summary": "Registered accounts",
+        "description": "Every shopper and admin, newest first unless sorted otherwise, 10 per page. q is a piece of the name or email. Guests are not included. meta.admin_count is how many admins there are, search aside.",
         "security": [
           {
             "accessTokenCookie": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AdminUserSort"
+            },
+            "required": false,
+            "description": "joined by default",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SortDir"
+            },
+            "required": false,
+            "name": "dir",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Admins fetched",
+            "description": "Users fetched",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminUserListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page or search (INVALID_PAGE_PARAMETER, INVALID_QUERY_PARAMETER)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -16043,7 +16195,7 @@
           "Admin"
         ],
         "summary": "Discount codes",
-        "description": "Newest first, 20 per page, each with its uses (unpaid checkouts hold theirs until they are cancelled).",
+        "description": "Newest first unless sorted otherwise, 20 per page, each with its uses (unpaid checkouts hold theirs until they are cancelled). q is a piece of the code.",
         "security": [
           {
             "accessTokenCookie": []
@@ -16059,6 +16211,32 @@
             "required": false,
             "name": "page",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CouponSort"
+            },
+            "required": false,
+            "description": "created by default",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SortDir"
+            },
+            "required": false,
+            "name": "dir",
+            "in": "query"
           }
         ],
         "responses": {
@@ -16073,7 +16251,7 @@
             }
           },
           "400": {
-            "description": "Invalid page (INVALID_PAGE_PARAMETER)",
+            "description": "Invalid page or search (INVALID_PAGE_PARAMETER, INVALID_QUERY_PARAMETER)",
             "content": {
               "application/json": {
                 "schema": {
@@ -17496,7 +17674,7 @@
           "Admin"
         ],
         "summary": "Referrals",
-        "description": "Newest first, 20 per page: the referrer, the friend, the order, the status and when it pays out (or did). Abandoned checkouts show as cancelled.",
+        "description": "Newest first unless sorted otherwise, 20 per page: the referrer, the friend, the order, the status and when it pays out (or did). Abandoned checkouts show as cancelled. q is a piece of the referrer's name or email, or the friend's email.",
         "security": [
           {
             "accessTokenCookie": []
@@ -17521,6 +17699,32 @@
             "description": "pending: waiting for the order to arrive and the wait to pass; earned: the credit is paid; capped: past the monthly cap, no credit; cancelled: the order was cancelled or refunded first",
             "name": "status",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/ReferralSort"
+            },
+            "required": false,
+            "description": "created by default",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SortDir"
+            },
+            "required": false,
+            "name": "dir",
+            "in": "query"
           }
         ],
         "responses": {
@@ -17535,7 +17739,7 @@
             }
           },
           "400": {
-            "description": "Invalid page (INVALID_PAGE_PARAMETER) or status (INVALID_QUERY_PARAMETER)",
+            "description": "Invalid page (INVALID_PAGE_PARAMETER) or search or status (INVALID_QUERY_PARAMETER)",
             "content": {
               "application/json": {
                 "schema": {

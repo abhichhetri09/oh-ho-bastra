@@ -3,12 +3,20 @@
 import { useEffect, useState } from "react";
 import {
   DotsThreeIcon,
+  MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
   TagIcon,
   TrashIcon,
+  XIcon,
 } from "@phosphor-icons/react";
-import type { AdminCoupon, CouponBody, CouponKind } from "@repo/types";
+import type {
+  AdminCoupon,
+  CouponBody,
+  CouponKind,
+  CouponSort,
+  SortDir,
+} from "@repo/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -30,6 +38,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   Table,
   TableBody,
@@ -62,8 +71,13 @@ import {
   type CouponStatus,
   type CouponValues,
 } from "../lib/coupons";
+import {
+  adminCouponsSearch,
+  type AdminCouponFilters,
+} from "../lib/order-filters";
 import { useAdminCoupons } from "../queries";
 import { PageNav } from "./page-nav";
+import { SortableHead } from "./sortable-head";
 import { ToggleField } from "./product-form";
 
 const PATH = "/admin/coupons";
@@ -85,26 +99,30 @@ type Editing = { mode: "create" } | { mode: "edit"; coupon: AdminCoupon };
  * deleted; one that was stays, switched off, so its orders keep their
  * record.
  */
-export function CouponsManager({ initialPage }: { initialPage: number }) {
-  const [page, setPage] = useState(initialPage);
-  const coupons = useAdminCoupons(page);
+export function CouponsManager({ initial }: { initial: AdminCouponFilters }) {
+  const [filters, setFilters] = useState(initial);
+  const [search, setSearch] = useState(initial.q);
+  const debounced = useDebouncedValue(search.trim(), 300);
+  const coupons = useAdminCoupons(filters);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<AdminCoupon | null>(null);
 
   useEffect(() => {
-    window.history.replaceState(
-      null,
-      "",
-      page > 1 ? `${PATH}?page=${page}` : PATH,
+    setFilters((f) =>
+      f.q === debounced ? f : { ...f, q: debounced, page: 1 },
     );
-  }, [page]);
+  }, [debounced]);
+
+  useEffect(() => {
+    window.history.replaceState(null, "", PATH + adminCouponsSearch(filters));
+  }, [filters]);
 
   const outOfRange =
     coupons.isError &&
     getApiError(coupons.error)?.code === "INVALID_PAGE_PARAMETER";
   useEffect(() => {
-    if (outOfRange && page > 1) setPage(1);
-  }, [outOfRange, page]);
+    if (outOfRange && filters.page > 1) setFilters((f) => ({ ...f, page: 1 }));
+  }, [outOfRange, filters.page]);
 
   const remove = useAdminMutation({
     mutationFn: async (coupon: AdminCoupon) => {
@@ -122,17 +140,51 @@ export function CouponsManager({ initialPage }: { initialPage: number }) {
 
   const rows = coupons.data?.data ?? [];
   const meta = coupons.data?.meta;
+  const sortProps = {
+    sort: filters.sort,
+    dir: filters.dir,
+    onSort: (sort: CouponSort, dir: SortDir) =>
+      setFilters((f) => ({ ...f, sort, dir, page: 1 })),
+  };
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {meta && `${meta.total} ${meta.total === 1 ? "code" : "codes"}`}
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Code"
+            aria-label="Search coupons"
+            className="h-10 pl-9"
+            maxLength={100}
+          />
+        </div>
         <Button onClick={() => setEditing({ mode: "create" })}>
           <PlusIcon data-icon="inline-start" />
           New coupon
         </Button>
+      </div>
+
+      <div className="flex min-h-6 items-center justify-between gap-3 text-xs text-muted-foreground">
+        <p aria-live="polite">
+          {meta && `${meta.total} ${meta.total === 1 ? "code" : "codes"}`}
+        </p>
+        {filters.q && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilters((f) => ({ ...f, page: 1, q: "" }));
+            }}
+            className="inline-flex items-center gap-1 hover:text-foreground"
+          >
+            <XIcon className="size-3" />
+            Clear search
+          </button>
+        )}
       </div>
 
       <div
@@ -144,11 +196,21 @@ export function CouponsManager({ initialPage }: { initialPage: number }) {
         <Table className="min-w-[56rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>Code</TableHead>
-              <TableHead>Discount</TableHead>
-              <TableHead>Min. order</TableHead>
+              <SortableHead
+                field="code"
+                label="Code"
+                natural="asc"
+                {...sortProps}
+              />
+              <SortableHead field="value" label="Discount" {...sortProps} />
+              <SortableHead field="min" label="Min. order" {...sortProps} />
               <TableHead>Valid</TableHead>
-              <TableHead className="text-right">Uses</TableHead>
+              <SortableHead
+                field="uses"
+                label="Uses"
+                {...sortProps}
+                className="text-right"
+              />
               <TableHead>Once each</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-10">
@@ -183,10 +245,13 @@ export function CouponsManager({ initialPage }: { initialPage: number }) {
                     className="mx-auto size-8 text-muted-foreground"
                     weight="light"
                   />
-                  <p className="mt-4 font-serif text-2xl">No coupons yet.</p>
+                  <p className="mt-4 font-serif text-2xl">
+                    {filters.q ? "No codes match." : "No coupons yet."}
+                  </p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    Shoppers enter a code in their bag for a percentage or an
-                    amount off.
+                    {filters.q
+                      ? "Try part of a code."
+                      : "Shoppers enter a code in their bag for a percentage or an amount off."}
                   </p>
                 </TableCell>
               </TableRow>
@@ -208,9 +273,9 @@ export function CouponsManager({ initialPage }: { initialPage: number }) {
         <PageNav
           page={meta.page}
           totalPages={meta.total_pages}
-          href={(p) => (p > 1 ? `${PATH}?page=${p}` : PATH)}
-          onPage={(p) => {
-            setPage(p);
+          href={(page) => PATH + adminCouponsSearch({ ...filters, page })}
+          onPage={(page) => {
+            setFilters((f) => ({ ...f, page }));
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />

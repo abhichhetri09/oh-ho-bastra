@@ -22,16 +22,32 @@ import {
 } from "../db/pool";
 import type { Deps } from "../deps";
 import { requireAuth, requireRole } from "../http/middleware";
-import { checkPageInRange, offset, parsePage, pathUuid } from "../http/params";
+import {
+  checkPageInRange,
+  offset,
+  parsePage,
+  parseSort,
+  pathUuid,
+} from "../http/params";
 import { fail, ok, paginationMeta } from "../http/response";
 import type { Group } from "../http/router";
 import { parseBody } from "../http/validate";
+import { searchQuery } from "../admin/filters";
+import { containsPattern } from "../lib/text";
 
 // Discount codes, for the admin: list them with their uses, create, change,
 // switch on or off, and delete one nobody has used. The rules a code is
 // checked by live in src/coupons.
 
 const COUPONS_PAGE_SIZE = 20;
+
+const COUPON_SORTS = {
+  created: "desc",
+  code: "asc",
+  value: "desc",
+  min: "desc",
+  uses: "desc",
+} as const;
 
 /** The row to write: optional fields cleared or at their defaults. */
 const couponParams = (body: CouponBody): CreateCouponParams => ({
@@ -86,17 +102,28 @@ export function adminCouponRoutes(api: Group, deps: Deps) {
     requireRole("admin"),
   );
 
-  /** Every coupon, newest first, with its uses. */
+  /**
+   * Every coupon, newest first unless sorted otherwise, searched by a piece
+   * of the code, with its uses.
+   */
   admin.get("", async (req, res) => {
     const page = parsePage(req, res);
     if (page === null) return;
-    const total = (await countCoupons(db))?.count ?? 0;
+    const q = searchQuery(req, res);
+    if (q === null) return;
+    const pattern = q !== "" ? containsPattern(q) : null;
+    const sort = parseSort(req, res, COUPON_SORTS, "created");
+    if (sort === null) return;
+    const total = (await countCoupons(db, pattern))?.count ?? 0;
     if (!checkPageInRange(res, page, total, COUPONS_PAGE_SIZE)) return;
     const rows =
       total > 0
         ? await adminListCoupons(db, {
-            limit: COUPONS_PAGE_SIZE,
-            offset: offset(page, COUPONS_PAGE_SIZE),
+            pattern,
+            sort: sort.field,
+            dir: sort.dir,
+            page_limit: COUPONS_PAGE_SIZE,
+            page_offset: offset(page, COUPONS_PAGE_SIZE),
           })
         : [];
     ok(

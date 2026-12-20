@@ -57,10 +57,32 @@ WHERE u.role = 'guest'
       WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > now()
   );
 
+-- name: CountRegisteredUsers :one
+-- Shoppers and admins. Guests have no email and stay out of the list.
+-- pattern is a piece of the name or email.
+SELECT COUNT(*) FROM users
+WHERE role IN ('customer', 'admin')
+  AND (sqlc.narg(pattern)::text IS NULL
+       OR name ILIKE sqlc.narg(pattern)::text
+       OR email ILIKE sqlc.narg(pattern)::text);
+
 -- name: ListAdmins :many
--- Admin → Settings → Admins: everyone who can use the admin, oldest first.
-SELECT id, name, email::text AS email, created_at FROM users
-WHERE role = 'admin' ORDER BY created_at, id;
+-- Admin → Settings → Admins: registered accounts, one page.
+-- Guests have no email and never become admins, so they stay out.
+-- Sorted by sort (name, role or joined) and dir; newest first by default.
+SELECT id, name, email::text AS email, role, created_at FROM users
+WHERE role IN ('customer', 'admin')
+  AND (sqlc.narg(pattern)::text IS NULL
+       OR name ILIKE sqlc.narg(pattern)::text
+       OR email ILIKE sqlc.narg(pattern)::text)
+ORDER BY
+    CASE WHEN @sort::text = 'name' AND @dir::text = 'asc' THEN name END ASC,
+    CASE WHEN @sort::text = 'name' AND @dir::text = 'desc' THEN name END DESC,
+    CASE WHEN @sort::text = 'role' AND @dir::text = 'asc' THEN role END ASC,
+    CASE WHEN @sort::text = 'role' AND @dir::text = 'desc' THEN role END DESC,
+    CASE WHEN @sort::text = 'joined' AND @dir::text = 'asc' THEN created_at END ASC,
+    created_at DESC, id DESC
+LIMIT @page_limit OFFSET @page_offset;
 
 -- name: CountAdmins :one
 SELECT COUNT(*) FROM users WHERE role = 'admin';
