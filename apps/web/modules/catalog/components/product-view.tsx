@@ -199,30 +199,6 @@ export function ProductView({
           <StockLine stock={stock} inBag={inBag} />
         </div>
 
-        <ul className="grid gap-3 border-y border-border py-6 text-[0.8125rem] sm:grid-cols-2">
-          <li className="flex items-center gap-3">
-            <PackageIcon
-              className="size-5 shrink-0 text-muted-foreground"
-              weight="light"
-            />
-            {shippingPerk(shipping)}
-          </li>
-          <li className="flex items-center gap-3">
-            <ArrowCounterClockwiseIcon
-              className="size-5 shrink-0 text-muted-foreground"
-              weight="light"
-            />
-            Free 30-day returns
-          </li>
-          <li className="flex items-center gap-3 sm:col-span-2">
-            <ShieldCheckIcon
-              className="size-5 shrink-0 text-muted-foreground"
-              weight="light"
-            />
-            Secure checkout with Stripe
-          </li>
-        </ul>
-
         <Accordion multiple defaultValue={["details"]}>
           {product.description && (
             <AccordionItem value="details">
@@ -267,6 +243,29 @@ export function ProductView({
             </AccordionContent>
           </AccordionItem>
         </Accordion>
+        <ul className="grid gap-3 border-y border-border py-6 text-[0.8125rem] sm:grid-cols-2">
+          <li className="flex items-center gap-3">
+            <PackageIcon
+              className="size-5 shrink-0 text-muted-foreground"
+              weight="light"
+            />
+            {shippingPerk(shipping)}
+          </li>
+          <li className="flex items-center gap-3">
+            <ArrowCounterClockwiseIcon
+              className="size-5 shrink-0 text-muted-foreground"
+              weight="light"
+            />
+            Free 30-day returns
+          </li>
+          <li className="flex items-center gap-3 sm:col-span-2">
+            <ShieldCheckIcon
+              className="size-5 shrink-0 text-muted-foreground"
+              weight="light"
+            />
+            Secure checkout with Stripe
+          </li>
+        </ul>
       </div>
 
       <StickyBuyBar preview={preview} stock={stock} inBag={inBag} />

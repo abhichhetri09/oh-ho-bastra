@@ -427,3 +427,16 @@ export interface AttributeValue {
   hex: string | null;
   position: number;
 }
+
+export interface HomeSlide {
+  id: string;
+  image: string;
+  image_public_id: string;
+  title: string;
+  body: string | null;
+  href: string | null;
+  position: number;
+  is_active: boolean;
+  created_at: Date;
+  updated_at: Date;
+}

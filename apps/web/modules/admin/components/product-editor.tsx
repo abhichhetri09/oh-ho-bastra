@@ -34,7 +34,14 @@ export function BackToProducts() {
 }
 
 /** The edit page: the product's fields, then its variants. */
-export function ProductEditor({ productId }: { productId: string }) {
+export function ProductEditor({
+  productId,
+  openVariantId,
+}: {
+  productId: string;
+  /** Opens this variant's edit dialog once the list has loaded. */
+  openVariantId?: string;
+}) {
   const router = useRouter();
   const product = useAdminProduct(productId);
   const [confirming, setConfirming] = useState(false);
@@ -143,7 +150,11 @@ export function ProductEditor({ productId }: { productId: string }) {
       <div className="space-y-6">
         {/* Keyed by id: another product starts from its own values. */}
         <ProductForm key={p.id} product={p} />
-        <VariantsPanel productId={p.id} productImages={images} />
+        <VariantsPanel
+          productId={p.id}
+          productImages={images}
+          openVariantId={openVariantId}
+        />
       </div>
 
       <ConfirmDialog

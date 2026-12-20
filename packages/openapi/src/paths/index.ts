@@ -12,6 +12,7 @@ import { registerProductPaths } from "./products.ts";
 import { registerReferralPaths } from "./referrals.ts";
 import { registerReviewPaths } from "./reviews.ts";
 import { registerSettingsPaths } from "./settings.ts";
+import { registerSlidePaths } from "./slides.ts";
 import { registerVariantPaths } from "./variants.ts";
 import { registerWishlistPaths } from "./wishlist.ts";
 
@@ -27,6 +28,7 @@ export function registerPaths() {
   registerWishlistPaths();
   registerReviewPaths();
   registerSettingsPaths();
+  registerSlidePaths();
   registerAdminPaths();
   registerCouponPaths();
   registerBlankPaths();

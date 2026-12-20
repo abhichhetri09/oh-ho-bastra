@@ -38,8 +38,8 @@ export const site = {
   // The landing page, top to bottom (app/(shop)/page.tsx). The hero's last
   // title line is the theme's emphasis.
   hero: {
-    title: ["Tees. And the", "ones we print", "for you."],
-    body: "Heavyweight cotton tees, custom printing and streetwear essentials.",
+    title: ["Not just tees.", "Your statement."],
+    body: "Heavyweight essentials, original streetwear and custom prints made to stand out.",
     cta: { label: "Shop all", href: "/shop" },
     image: `${IMG}/hero-model.jpg`,
     imageAlt:
@@ -58,32 +58,37 @@ export const site = {
     href: "/shop?featured=true",
   },
   newest: {
-    title: "New arrivals",
-    subtitle: "Fresh off the press.",
+    title: "The pieces everyone's talking about. Find your next favourite fit.",
+    subtitle: "Fresh from our imagination to your wardrobe.",
     href: "/shop",
   },
   categories: { title: "Shop by category" },
   // The scrolling brand strip between sections.
-  marquee: ["OH : HO !! Bastra", "Not for everyone"],
+  marquee: [
+    "BREAK THE ORDINARY",
+    "ORIGINAL GRAPHICS",
+    "WEAR YOUR IDENTITY",
+    "SHOP OH:HO!!",
+  ],
   // Four numbered promises (the "standard" section).
   standard: {
     title: "The Bastra standard",
     items: [
       {
-        title: "Boxy fit",
-        body: "Dropped shoulders and a wide, cropped body that hangs right.",
+        title: "The Silhouette",
+        body: "Relaxed proportions, dropped shoulders and a modern oversized silhouette.",
       },
       {
-        title: "Heavyweight cotton",
-        body: "Dense, soft cotton that keeps its shape wash after wash.",
+        title: "The fabric",
+        body: "Premium, 280 GSM cotton, built for structure, comfort and everyday wear.",
       },
       {
         title: "Art first",
-        body: "Every print starts as a drawing, not a template.",
+        body: "Original ideas. Distinctive artwork. Every design made to stand apart.",
       },
       {
-        title: "Zero risk",
-        body: "30-day returns on plain tees. Wear it, then decide.",
+        title: "Made to last",
+        body: "Quality you can feel. Designs you'll want to wear.",
       },
     ],
   },

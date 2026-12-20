@@ -133,7 +133,7 @@ export async function adminRecentReviews(db: Queryable): Promise<AdminRecentRevi
   return rows as AdminRecentReviewsRow[];
 }
 
-export const adminLowStockSql = "SELECT\n    p.id AS product_id,\n    p.name AS product_name,\n    pv.id AS variant_id,\n    pv.sku,\n    pv.stock\nFROM product_variants pv\nJOIN products p ON p.id = pv.product_id\nWHERE pv.is_active AND p.is_active AND pv.stock <= $1::int\nORDER BY pv.stock, p.name, pv.id\nLIMIT 10";
+export const adminLowStockSql = "SELECT\n    p.id AS product_id,\n    p.name AS product_name,\n    pv.id AS variant_id,\n    pv.sku,\n    pv.stock,\n    b.garment\nFROM product_variants pv\nJOIN products p ON p.id = pv.product_id\nLEFT JOIN blanks b ON b.id = pv.blank_id\nWHERE pv.is_active AND p.is_active AND pv.stock <= $1::int\nORDER BY pv.stock, p.name, pv.id\nLIMIT 10";
 
 export interface AdminLowStockRow {
   product_id: string;
@@ -141,6 +141,7 @@ export interface AdminLowStockRow {
   variant_id: string;
   sku: string | null;
   stock: number;
+  garment: string | null;
 }
 
 export async function adminLowStock(db: Queryable, threshold: number): Promise<AdminLowStockRow[]> {

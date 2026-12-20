@@ -8,6 +8,7 @@ export * from "./product/product";
 export * from "./variant/variant";
 export * from "./blank/blank";
 export * from "./attribute/attribute";
+export * from "./slide/slide";
 export * from "./coupon/coupon";
 export * from "./cart/cart";
 export * from "./order/order";

@@ -48,7 +48,7 @@ export function ShopHeader({
     <CollectionHeader
       eyebrow="The collection"
       title="Shop all."
-      description="Heavyweight cotton tees and custom prints. Filter by size, colour and price."
+      description="Original designs. Heavyweight comfort. No ordinary fits."
       links={links}
     />
   );

@@ -95,6 +95,7 @@ export const AdminStatsSchema = z
           variant_id: Uuid,
           sku: z.string().nullable(),
           stock: z.int().nonnegative(),
+          garment: z.string().nullable(),
         }),
       )
       .describe(

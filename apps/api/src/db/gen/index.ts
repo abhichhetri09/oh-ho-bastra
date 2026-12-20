@@ -25,6 +25,7 @@ export * from "./refunds";
 export * from "./reviews";
 export * from "./sessions";
 export * from "./settings";
+export * from "./slides";
 export * from "./users";
 export * from "./variant_option_values";
 export * from "./wishlist";

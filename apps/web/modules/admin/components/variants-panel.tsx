@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   DotsThreeIcon,
   PencilSimpleIcon,
@@ -51,15 +52,39 @@ function variantLabel(v: AdminVariant): string {
 export function VariantsPanel({
   productId,
   productImages,
+  openVariantId,
 }: {
   productId: string;
   productImages: StoredImage[];
+  /** Opens this variant's edit dialog once the list has loaded. */
+  openVariantId?: string;
 }) {
+  const router = useRouter();
   const variants = useAdminVariants(productId);
   const [editing, setEditing] = useState<AdminVariant | "new" | null>(null);
   const [deleting, setDeleting] = useState<AdminVariant | null>(null);
   const [generating, setGenerating] = useState(false);
   const list = variants.data ?? [];
+  // Open ?variant= once per id, so closing the dialog doesn't reopen it
+  // while the URL is still catching up.
+  const openedFromUrl = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!openVariantId || !variants.data) return;
+    if (openedFromUrl.current === openVariantId) return;
+    openedFromUrl.current = openVariantId;
+    const match = variants.data.find((v) => v.id === openVariantId);
+    if (match) setEditing(match);
+  }, [openVariantId, variants.data]);
+
+  function closeEditor() {
+    setEditing(null);
+    if (openVariantId) {
+      router.replace(`/admin/products/${productId}#variants`, {
+        scroll: false,
+      });
+    }
+  }
 
   // Option names and types in use, so a new variant starts with the same.
   const options = useMemo(() => {
@@ -283,7 +308,7 @@ export function VariantsPanel({
         editing={editing}
         options={options}
         first={list.length === 0}
-        onClose={() => setEditing(null)}
+        onClose={closeEditor}
       />
 
       <GenerateVariantsDialog

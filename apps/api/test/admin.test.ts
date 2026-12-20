@@ -247,8 +247,29 @@ describe("GET /admin/stats", () => {
       product_id: product.productId,
       sku: "HEA-1",
       stock: 0,
+      garment: null,
     });
     expect(d.recent_orders).toHaveLength(2);
+  });
+
+  it("names the garment of a low-stock variant printed on a blank", async () => {
+    const product = await makeProduct("Heavyweight Tee", { stock: 0 });
+    const blank = await db.query(
+      `INSERT INTO blanks (name, stock, garment)
+       VALUES ('Classic tee, Black, M', 0, 'Classic tee') RETURNING id`,
+    );
+    await db.query("UPDATE product_variants SET blank_id = $2 WHERE id = $1", [
+      product.variantId,
+      (blank.rows[0] as { id: string }).id,
+    ]);
+
+    const res = await get("/stats?range=7d");
+    expect(res.status).toBe(200);
+    expect(res.body.data.low_stock[0]).toMatchObject({
+      product_id: product.productId,
+      variant_id: product.variantId,
+      garment: "Classic tee",
+    });
   });
 });
 

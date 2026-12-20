@@ -95,9 +95,11 @@ SELECT
     p.name AS product_name,
     pv.id AS variant_id,
     pv.sku,
-    pv.stock
+    pv.stock,
+    b.garment
 FROM product_variants pv
 JOIN products p ON p.id = pv.product_id
+LEFT JOIN blanks b ON b.id = pv.blank_id
 WHERE pv.is_active AND p.is_active AND pv.stock <= @threshold::int
 ORDER BY pv.stock, p.name, pv.id
 LIMIT 10;

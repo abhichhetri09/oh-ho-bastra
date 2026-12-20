@@ -588,15 +588,18 @@ function LowStock({ items }: { items: AdminStats["low_stock"] }) {
           {items.slice(0, LOW_STOCK_SHOWN).map((item) => (
             <li key={item.variant_id}>
               <Link
-                href={`/admin/products/${item.product_id}#variants`}
+                href={`/admin/products/${item.product_id}?variant=${item.variant_id}#variants`}
                 className="group flex items-center justify-between gap-3 py-2.5"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-[0.8125rem] group-hover:underline">
-                    {item.product_name}
+                    Product name: {item.product_name}
+                  </span>
+                  <span className="block truncate text-[0.8125rem] group-hover:underline">
+                    Garment: {item.garment ?? "No garment"}
                   </span>
                   <span className="block truncate font-mono text-[0.625rem] text-muted-foreground">
-                    {item.sku ?? "No SKU"}
+                    SKU: {item.sku ?? "No SKU"}
                   </span>
                 </span>
                 <span

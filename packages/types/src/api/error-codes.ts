@@ -52,6 +52,11 @@ export const ErrorCodeSchema = z
     "ATTRIBUTE_NOT_FOUND",
     "INVALID_ATTRIBUTE_ID",
     "ATTRIBUTE_ALREADY_EXISTS",
+    // home slides
+    "SLIDE_NOT_FOUND",
+    "INVALID_SLIDE_ID",
+    "SLIDES_FULL",
+    "INVALID_SLIDE_ORDER",
     // category
     "CATEGORY_NOT_FOUND",
     "INVALID_CATEGORY_ID",

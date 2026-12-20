@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddCartItemData, AddCartItemErrors, AddCartItemResponses, AddToWishlistData, AddToWishlistErrors, AddToWishlistResponses, AdminAddAdminData, AdminAddAdminErrors, AdminAddAdminResponses, AdminAdjustCreditData, AdminAdjustCreditErrors, AdminAdjustCreditResponses, AdminCancelOrderData, AdminCancelOrderErrors, AdminCancelOrderResponses, AdminConfirmCreditRedemptionData, AdminConfirmCreditRedemptionErrors, AdminConfirmCreditRedemptionResponses, AdminCreateAttributeData, AdminCreateAttributeErrors, AdminCreateAttributeResponses, AdminCreateBlankData, AdminCreateBlankErrors, AdminCreateBlankResponses, AdminCreateCategoryData, AdminCreateCategoryErrors, AdminCreateCategoryResponses, AdminCreateCouponData, AdminCreateCouponErrors, AdminCreateCouponResponses, AdminCreateProductData, AdminCreateProductErrors, AdminCreateProductResponses, AdminCreateVariantData, AdminCreateVariantErrors, AdminCreateVariantResponses, AdminDeleteAttributeData, AdminDeleteAttributeErrors, AdminDeleteAttributeResponses, AdminDeleteBlankData, AdminDeleteBlankErrors, AdminDeleteBlankResponses, AdminDeleteCategoryData, AdminDeleteCategoryErrors, AdminDeleteCategoryResponses, AdminDeleteCouponData, AdminDeleteCouponErrors, AdminDeleteCouponResponses, AdminDeleteProductData, AdminDeleteProductErrors, AdminDeleteProductResponses, AdminDeleteVariantData, AdminDeleteVariantErrors, AdminDeleteVariantResponses, AdminDeliverOrderData, AdminDeliverOrderErrors, AdminDeliverOrderResponses, AdminEndSaleData, AdminEndSaleErrors, AdminEndSaleResponses, AdminExportOrdersData, AdminExportOrdersErrors, AdminExportOrdersResponses, AdminGenerateVariantsData, AdminGenerateVariantsErrors, AdminGenerateVariantsResponses, AdminGetCountsData, AdminGetCountsErrors, AdminGetCountsResponses, AdminGetCreditAccountData, AdminGetCreditAccountErrors, AdminGetCreditAccountResponses, AdminGetCustomerData, AdminGetCustomerErrors, AdminGetCustomerResponses, AdminGetOrderData, AdminGetOrderErrors, AdminGetOrderResponses, AdminGetProductData, AdminGetProductErrors, AdminGetProductResponses, AdminGetStatsData, AdminGetStatsErrors, AdminGetStatsResponses, AdminGetVariantData, AdminGetVariantErrors, AdminGetVariantResponses, AdminListAdminsData, AdminListAdminsErrors, AdminListAdminsResponses, AdminListAttributesData, AdminListAttributesErrors, AdminListAttributesResponses, AdminListBlanksData, AdminListBlanksErrors, AdminListBlanksResponses, AdminListCategoriesData, AdminListCategoriesErrors, AdminListCategoriesResponses, AdminListCouponsData, AdminListCouponsErrors, AdminListCouponsResponses, AdminListCustomersData, AdminListCustomersErrors, AdminListCustomersResponses, AdminListEmailsData, AdminListEmailsErrors, AdminListEmailsResponses, AdminListGarmentsData, AdminListGarmentsErrors, AdminListGarmentsResponses, AdminListInventoryData, AdminListInventoryErrors, AdminListInventoryResponses, AdminListOrdersData, AdminListOrdersErrors, AdminListOrdersResponses, AdminListProductsData, AdminListProductsErrors, AdminListProductsResponses, AdminListReferralsData, AdminListReferralsErrors, AdminListReferralsResponses, AdminListReviewsData, AdminListReviewsErrors, AdminListReviewsResponses, AdminListVariantsData, AdminListVariantsErrors, AdminListVariantsResponses, AdminPutOnSaleData, AdminPutOnSaleErrors, AdminPutOnSaleResponses, AdminRefundOrderData, AdminRefundOrderErrors, AdminRefundOrderResponses, AdminRemoveAdminData, AdminRemoveAdminErrors, AdminRemoveAdminResponses, AdminRetryEmailData, AdminRetryEmailErrors, AdminRetryEmailResponses, AdminSaveGarmentData, AdminSaveGarmentErrors, AdminSaveGarmentResponses, AdminSearchCreditCustomersData, AdminSearchCreditCustomersErrors, AdminSearchCreditCustomersResponses, AdminSearchData, AdminSearchErrors, AdminSearchResponses, AdminSetAnnouncementsData, AdminSetAnnouncementsErrors, AdminSetAnnouncementsResponses, AdminSetBusinessDetailsData, AdminSetBusinessDetailsErrors, AdminSetBusinessDetailsResponses, AdminSetCouponActiveData, AdminSetCouponActiveErrors, AdminSetCouponActiveResponses, AdminSetOrderTrackingData, AdminSetOrderTrackingErrors, AdminSetOrderTrackingResponses, AdminSetReferralsData, AdminSetReferralsErrors, AdminSetReferralsResponses, AdminSetReviewStatusData, AdminSetReviewStatusErrors, AdminSetReviewStatusResponses, AdminSetShippingData, AdminSetShippingErrors, AdminSetShippingResponses, AdminSetStoreLogoData, AdminSetStoreLogoErrors, AdminSetStoreLogoResponses, AdminSetStoreThemeData, AdminSetStoreThemeErrors, AdminSetStoreThemeResponses, AdminSetVariantPriceData, AdminSetVariantPriceErrors, AdminSetVariantPriceResponses, AdminSetVariantStockData, AdminSetVariantStockErrors, AdminSetVariantStockResponses, AdminShipOrderData, AdminShipOrderErrors, AdminShipOrderResponses, AdminSignUploadData, AdminSignUploadErrors, AdminSignUploadResponses, AdminStartCreditRedemptionData, AdminStartCreditRedemptionErrors, AdminStartCreditRedemptionResponses, AdminUpdateAttributeData, AdminUpdateAttributeErrors, AdminUpdateAttributeResponses, AdminUpdateBlankData, AdminUpdateBlankErrors, AdminUpdateBlankResponses, AdminUpdateCategoryData, AdminUpdateCategoryErrors, AdminUpdateCategoryResponses, AdminUpdateCouponData, AdminUpdateCouponErrors, AdminUpdateCouponResponses, AdminUpdateProductData, AdminUpdateProductErrors, AdminUpdateProductResponses, AdminUpdateVariantData, AdminUpdateVariantErrors, AdminUpdateVariantResponses, ApplyCartCouponData, ApplyCartCouponErrors, ApplyCartCouponResponses, ApplyCartReferralData, ApplyCartReferralErrors, ApplyCartReferralResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, ClearCartData, ClearCartErrors, ClearCartResponses, DeleteAddressData, DeleteAddressErrors, DeleteAddressResponses, DeleteReviewData, DeleteReviewErrors, DeleteReviewResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetCartData, GetCartErrors, GetCartResponses, GetCheckoutSessionData, GetCheckoutSessionErrors, GetCheckoutSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyCreditData, GetMyCreditErrors, GetMyCreditResponses, GetMyReferralsData, GetMyReferralsErrors, GetMyReferralsResponses, GetMyReviewData, GetMyReviewErrors, GetMyReviewResponses, GetOrderData, GetOrderErrors, GetOrderResponses, GetProductBySlugData, GetProductBySlugErrors, GetProductBySlugResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetReferralOfferData, GetReferralOfferErrors, GetReferralOfferResponses, GetStoreSettingsData, GetStoreSettingsErrors, GetStoreSettingsResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleSignInData, GoogleSignInErrors, ListAddressesData, ListAddressesErrors, ListAddressesResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListCategoryProductsData, ListCategoryProductsErrors, ListCategoryProductsResponses, ListOrdersData, ListOrdersErrors, ListOrdersResponses, ListProductsData, ListProductsErrors, ListProductsResponses, ListReviewsData, ListReviewsErrors, ListReviewsResponses, ListWishlistData, ListWishlistErrors, ListWishlistIdsData, ListWishlistIdsErrors, ListWishlistIdsResponses, ListWishlistResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, LookupOrderData, LookupOrderErrors, LookupOrderResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveCartCouponData, RemoveCartCouponErrors, RemoveCartCouponResponses, RemoveCartItemData, RemoveCartItemErrors, RemoveCartItemResponses, RemoveCartReferralData, RemoveCartReferralErrors, RemoveCartReferralResponses, RemoveFromWishlistData, RemoveFromWishlistErrors, RemoveFromWishlistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, SendContactMessageData, SendContactMessageErrors, SendContactMessageResponses, SetDefaultAddressData, SetDefaultAddressErrors, SetDefaultAddressResponses, StartCheckoutData, StartCheckoutErrors, StartCheckoutResponses, StartGuestSessionData, StartGuestSessionErrors, StartGuestSessionResponses, StripeWebhookData, StripeWebhookErrors, StripeWebhookResponses, UpdateCartItemData, UpdateCartItemErrors, UpdateCartItemResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, WriteReviewData, WriteReviewErrors, WriteReviewResponses } from './types.gen';
+import type { AddCartItemData, AddCartItemErrors, AddCartItemResponses, AddToWishlistData, AddToWishlistErrors, AddToWishlistResponses, AdminAddAdminData, AdminAddAdminErrors, AdminAddAdminResponses, AdminAdjustCreditData, AdminAdjustCreditErrors, AdminAdjustCreditResponses, AdminCancelOrderData, AdminCancelOrderErrors, AdminCancelOrderResponses, AdminConfirmCreditRedemptionData, AdminConfirmCreditRedemptionErrors, AdminConfirmCreditRedemptionResponses, AdminCreateAttributeData, AdminCreateAttributeErrors, AdminCreateAttributeResponses, AdminCreateBlankData, AdminCreateBlankErrors, AdminCreateBlankResponses, AdminCreateCategoryData, AdminCreateCategoryErrors, AdminCreateCategoryResponses, AdminCreateCouponData, AdminCreateCouponErrors, AdminCreateCouponResponses, AdminCreateProductData, AdminCreateProductErrors, AdminCreateProductResponses, AdminCreateSlideData, AdminCreateSlideErrors, AdminCreateSlideResponses, AdminCreateVariantData, AdminCreateVariantErrors, AdminCreateVariantResponses, AdminDeleteAttributeData, AdminDeleteAttributeErrors, AdminDeleteAttributeResponses, AdminDeleteBlankData, AdminDeleteBlankErrors, AdminDeleteBlankResponses, AdminDeleteCategoryData, AdminDeleteCategoryErrors, AdminDeleteCategoryResponses, AdminDeleteCouponData, AdminDeleteCouponErrors, AdminDeleteCouponResponses, AdminDeleteProductData, AdminDeleteProductErrors, AdminDeleteProductResponses, AdminDeleteSlideData, AdminDeleteSlideErrors, AdminDeleteSlideResponses, AdminDeleteVariantData, AdminDeleteVariantErrors, AdminDeleteVariantResponses, AdminDeliverOrderData, AdminDeliverOrderErrors, AdminDeliverOrderResponses, AdminEndSaleData, AdminEndSaleErrors, AdminEndSaleResponses, AdminExportOrdersData, AdminExportOrdersErrors, AdminExportOrdersResponses, AdminGenerateVariantsData, AdminGenerateVariantsErrors, AdminGenerateVariantsResponses, AdminGetCountsData, AdminGetCountsErrors, AdminGetCountsResponses, AdminGetCreditAccountData, AdminGetCreditAccountErrors, AdminGetCreditAccountResponses, AdminGetCustomerData, AdminGetCustomerErrors, AdminGetCustomerResponses, AdminGetOrderData, AdminGetOrderErrors, AdminGetOrderResponses, AdminGetProductData, AdminGetProductErrors, AdminGetProductResponses, AdminGetStatsData, AdminGetStatsErrors, AdminGetStatsResponses, AdminGetVariantData, AdminGetVariantErrors, AdminGetVariantResponses, AdminListAdminsData, AdminListAdminsErrors, AdminListAdminsResponses, AdminListAttributesData, AdminListAttributesErrors, AdminListAttributesResponses, AdminListBlanksData, AdminListBlanksErrors, AdminListBlanksResponses, AdminListCategoriesData, AdminListCategoriesErrors, AdminListCategoriesResponses, AdminListCouponsData, AdminListCouponsErrors, AdminListCouponsResponses, AdminListCustomersData, AdminListCustomersErrors, AdminListCustomersResponses, AdminListEmailsData, AdminListEmailsErrors, AdminListEmailsResponses, AdminListGarmentsData, AdminListGarmentsErrors, AdminListGarmentsResponses, AdminListInventoryData, AdminListInventoryErrors, AdminListInventoryResponses, AdminListOrdersData, AdminListOrdersErrors, AdminListOrdersResponses, AdminListProductsData, AdminListProductsErrors, AdminListProductsResponses, AdminListReferralsData, AdminListReferralsErrors, AdminListReferralsResponses, AdminListReviewsData, AdminListReviewsErrors, AdminListReviewsResponses, AdminListSlidesData, AdminListSlidesErrors, AdminListSlidesResponses, AdminListVariantsData, AdminListVariantsErrors, AdminListVariantsResponses, AdminOrderSlidesData, AdminOrderSlidesErrors, AdminOrderSlidesResponses, AdminPutOnSaleData, AdminPutOnSaleErrors, AdminPutOnSaleResponses, AdminRefundOrderData, AdminRefundOrderErrors, AdminRefundOrderResponses, AdminRemoveAdminData, AdminRemoveAdminErrors, AdminRemoveAdminResponses, AdminRetryEmailData, AdminRetryEmailErrors, AdminRetryEmailResponses, AdminSaveGarmentData, AdminSaveGarmentErrors, AdminSaveGarmentResponses, AdminSearchCreditCustomersData, AdminSearchCreditCustomersErrors, AdminSearchCreditCustomersResponses, AdminSearchData, AdminSearchErrors, AdminSearchResponses, AdminSetAnnouncementsData, AdminSetAnnouncementsErrors, AdminSetAnnouncementsResponses, AdminSetBusinessDetailsData, AdminSetBusinessDetailsErrors, AdminSetBusinessDetailsResponses, AdminSetCouponActiveData, AdminSetCouponActiveErrors, AdminSetCouponActiveResponses, AdminSetOrderTrackingData, AdminSetOrderTrackingErrors, AdminSetOrderTrackingResponses, AdminSetReferralsData, AdminSetReferralsErrors, AdminSetReferralsResponses, AdminSetReviewStatusData, AdminSetReviewStatusErrors, AdminSetReviewStatusResponses, AdminSetShippingData, AdminSetShippingErrors, AdminSetShippingResponses, AdminSetStoreLogoData, AdminSetStoreLogoErrors, AdminSetStoreLogoResponses, AdminSetStoreThemeData, AdminSetStoreThemeErrors, AdminSetStoreThemeResponses, AdminSetVariantPriceData, AdminSetVariantPriceErrors, AdminSetVariantPriceResponses, AdminSetVariantStockData, AdminSetVariantStockErrors, AdminSetVariantStockResponses, AdminShipOrderData, AdminShipOrderErrors, AdminShipOrderResponses, AdminSignUploadData, AdminSignUploadErrors, AdminSignUploadResponses, AdminStartCreditRedemptionData, AdminStartCreditRedemptionErrors, AdminStartCreditRedemptionResponses, AdminUpdateAttributeData, AdminUpdateAttributeErrors, AdminUpdateAttributeResponses, AdminUpdateBlankData, AdminUpdateBlankErrors, AdminUpdateBlankResponses, AdminUpdateCategoryData, AdminUpdateCategoryErrors, AdminUpdateCategoryResponses, AdminUpdateCouponData, AdminUpdateCouponErrors, AdminUpdateCouponResponses, AdminUpdateProductData, AdminUpdateProductErrors, AdminUpdateProductResponses, AdminUpdateSlideData, AdminUpdateSlideErrors, AdminUpdateSlideResponses, AdminUpdateVariantData, AdminUpdateVariantErrors, AdminUpdateVariantResponses, ApplyCartCouponData, ApplyCartCouponErrors, ApplyCartCouponResponses, ApplyCartReferralData, ApplyCartReferralErrors, ApplyCartReferralResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, ClearCartData, ClearCartErrors, ClearCartResponses, DeleteAddressData, DeleteAddressErrors, DeleteAddressResponses, DeleteReviewData, DeleteReviewErrors, DeleteReviewResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetCartData, GetCartErrors, GetCartResponses, GetCheckoutSessionData, GetCheckoutSessionErrors, GetCheckoutSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyCreditData, GetMyCreditErrors, GetMyCreditResponses, GetMyReferralsData, GetMyReferralsErrors, GetMyReferralsResponses, GetMyReviewData, GetMyReviewErrors, GetMyReviewResponses, GetOrderData, GetOrderErrors, GetOrderResponses, GetProductBySlugData, GetProductBySlugErrors, GetProductBySlugResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetReferralOfferData, GetReferralOfferErrors, GetReferralOfferResponses, GetStoreSettingsData, GetStoreSettingsErrors, GetStoreSettingsResponses, GoogleCallbackData, GoogleCallbackErrors, GoogleSignInData, GoogleSignInErrors, ListAddressesData, ListAddressesErrors, ListAddressesResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListCategoryProductsData, ListCategoryProductsErrors, ListCategoryProductsResponses, ListHomeSlidesData, ListHomeSlidesErrors, ListHomeSlidesResponses, ListOrdersData, ListOrdersErrors, ListOrdersResponses, ListProductsData, ListProductsErrors, ListProductsResponses, ListReviewsData, ListReviewsErrors, ListReviewsResponses, ListWishlistData, ListWishlistErrors, ListWishlistIdsData, ListWishlistIdsErrors, ListWishlistIdsResponses, ListWishlistResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, LookupOrderData, LookupOrderErrors, LookupOrderResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveCartCouponData, RemoveCartCouponErrors, RemoveCartCouponResponses, RemoveCartItemData, RemoveCartItemErrors, RemoveCartItemResponses, RemoveCartReferralData, RemoveCartReferralErrors, RemoveCartReferralResponses, RemoveFromWishlistData, RemoveFromWishlistErrors, RemoveFromWishlistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, SendContactMessageData, SendContactMessageErrors, SendContactMessageResponses, SetDefaultAddressData, SetDefaultAddressErrors, SetDefaultAddressResponses, StartCheckoutData, StartCheckoutErrors, StartCheckoutResponses, StartGuestSessionData, StartGuestSessionErrors, StartGuestSessionResponses, StripeWebhookData, StripeWebhookErrors, StripeWebhookResponses, UpdateCartItemData, UpdateCartItemErrors, UpdateCartItemResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, WriteReviewData, WriteReviewErrors, WriteReviewResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1044,6 +1044,101 @@ export const getStoreSettings = <ThrowOnError extends boolean = false>(options?:
     responseType: 'json',
     url: '/api/v1/settings',
     ...options
+});
+
+/**
+ * Landing-page slides
+ *
+ * Active slides in order: offer banners, custom-print notes, and similar pictures the admin added.
+ */
+export const listHomeSlides = <ThrowOnError extends boolean = false>(options?: Options<ListHomeSlidesData, ThrowOnError>): RequestResult<ListHomeSlidesResponses, ListHomeSlidesErrors, ThrowOnError> => (options?.client ?? client).get<ListHomeSlidesResponses, ListHomeSlidesErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/slides',
+    ...options
+});
+
+/**
+ * Home slides
+ *
+ * Every slide, hidden ones too, in order.
+ */
+export const adminListSlides = <ThrowOnError extends boolean = false>(options?: Options<AdminListSlidesData, ThrowOnError>): RequestResult<AdminListSlidesResponses, AdminListSlidesErrors, ThrowOnError> => (options?.client ?? client).get<AdminListSlidesResponses, AdminListSlidesErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{
+            in: 'cookie',
+            name: 'access_token',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/slides',
+    ...options
+});
+
+/**
+ * Add a home slide
+ */
+export const adminCreateSlide = <ThrowOnError extends boolean = false>(options: Options<AdminCreateSlideData, ThrowOnError>): RequestResult<AdminCreateSlideResponses, AdminCreateSlideErrors, ThrowOnError> => (options.client ?? client).post<AdminCreateSlideResponses, AdminCreateSlideErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{
+            in: 'cookie',
+            name: 'access_token',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/slides',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reorder home slides
+ */
+export const adminOrderSlides = <ThrowOnError extends boolean = false>(options: Options<AdminOrderSlidesData, ThrowOnError>): RequestResult<AdminOrderSlidesResponses, AdminOrderSlidesErrors, ThrowOnError> => (options.client ?? client).put<AdminOrderSlidesResponses, AdminOrderSlidesErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{
+            in: 'cookie',
+            name: 'access_token',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/slides/order',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a home slide
+ */
+export const adminDeleteSlide = <ThrowOnError extends boolean = false>(options: Options<AdminDeleteSlideData, ThrowOnError>): RequestResult<AdminDeleteSlideResponses, AdminDeleteSlideErrors, ThrowOnError> => (options.client ?? client).delete<AdminDeleteSlideResponses, AdminDeleteSlideErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{
+            in: 'cookie',
+            name: 'access_token',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/slides/{slideID}',
+    ...options
+});
+
+/**
+ * Change a home slide
+ */
+export const adminUpdateSlide = <ThrowOnError extends boolean = false>(options: Options<AdminUpdateSlideData, ThrowOnError>): RequestResult<AdminUpdateSlideResponses, AdminUpdateSlideErrors, ThrowOnError> => (options.client ?? client).put<AdminUpdateSlideResponses, AdminUpdateSlideErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{
+            in: 'cookie',
+            name: 'access_token',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/slides/{slideID}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

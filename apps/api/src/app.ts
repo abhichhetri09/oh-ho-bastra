@@ -23,6 +23,7 @@ import { checkoutRoutes } from "./routes/checkout";
 import { contactRoutes } from "./routes/contact";
 import { referralRoutes } from "./routes/referrals";
 import { shoppingRoutes } from "./routes/shopping";
+import { slideRoutes } from "./routes/slides";
 import { systemRoutes } from "./routes/system";
 
 export interface App {
@@ -67,6 +68,7 @@ export function buildApp(deps: Deps): App {
   authRoutes(api, deps);
   categoryRoutes(api, deps);
   catalogRoutes(api, deps);
+  slideRoutes(api, deps);
   recommendationRoutes(api, deps);
   adminCatalogRoutes(api, deps);
   shoppingRoutes(api, deps);

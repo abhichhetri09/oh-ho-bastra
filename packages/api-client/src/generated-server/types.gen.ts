@@ -25,7 +25,7 @@ export type ApiError = {
 /**
  * Machine-readable failure code.
  */
-export type ErrorCode = 'INTERNAL_SERVER_ERROR' | 'VALIDATION_FAILED' | 'INVALID_PAGE_PARAMETER' | 'INVALID_PRICE_FILTER' | 'INVALID_QUERY_PARAMETER' | 'ROUTE_NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'TOO_MANY_REQUESTS' | 'INVALID_CREDENTIALS' | 'MISSING_REFRESH_TOKEN' | 'INVALID_REFRESH_TOKEN' | 'USER_ALREADY_EXISTS' | 'FORBIDDEN' | 'INVALID_TOKEN_CLAIMS' | 'USER_NOT_FOUND' | 'INVALID_USER_ID' | 'CUSTOMER_NOT_FOUND' | 'ADMIN_NOT_FOUND' | 'ALREADY_ADMIN' | 'CANNOT_REMOVE_SELF' | 'LAST_ADMIN' | 'MISSING_ACCESS_TOKEN' | 'INVALID_ACCESS_TOKEN' | 'INVALID_RESET_TOKEN' | 'MAIL_UNAVAILABLE' | 'GOOGLE_UNAVAILABLE' | 'GUEST_NOT_ALLOWED' | 'PRODUCT_NOT_FOUND' | 'INVALID_PRODUCT_ID' | 'VARIANT_NOT_FOUND' | 'INVALID_VARIANT_ID' | 'VARIANT_ALREADY_EXISTS' | 'DEFAULT_VARIANT_EXISTS' | 'BLANK_NOT_FOUND' | 'GARMENT_NOT_FOUND' | 'INVALID_BLANK_ID' | 'BLANK_ALREADY_EXISTS' | 'ATTRIBUTE_NOT_FOUND' | 'INVALID_ATTRIBUTE_ID' | 'ATTRIBUTE_ALREADY_EXISTS' | 'CATEGORY_NOT_FOUND' | 'INVALID_CATEGORY_ID' | 'CATEGORY_ALREADY_EXISTS' | 'SELF_REFERENCING_CATEGORY' | 'CYCLIC_CATEGORY_REFERENCE' | 'VARIANT_UNAVAILABLE' | 'INSUFFICIENT_STOCK' | 'CART_QUANTITY_LIMIT' | 'CART_FULL' | 'CART_ITEM_NOT_FOUND' | 'COUPON_NOT_FOUND' | 'COUPON_EXPIRED' | 'COUPON_MIN_SUBTOTAL' | 'COUPON_USED_UP' | 'COUPON_ALREADY_USED' | 'COUPON_ALREADY_EXISTS' | 'COUPON_IN_USE' | 'INVALID_COUPON_ID' | 'CART_EMPTY' | 'CART_HAS_ISSUES' | 'PAYMENTS_UNAVAILABLE' | 'PAYMENT_PROVIDER_ERROR' | 'INVALID_WEBHOOK_SIGNATURE' | 'INVALID_SESSION_ID' | 'ORDER_NOT_FOUND' | 'INVALID_ORDER_TRANSITION' | 'ORDER_ALREADY_PAID' | 'REFUND_REFUSED' | 'INVALID_REFUND' | 'REFUND_TOO_LARGE' | 'REFUND_REQUEST_REUSED' | 'INVALID_ORDER_NUMBER' | 'ADDRESS_NOT_FOUND' | 'INVALID_ADDRESS_ID' | 'INVALID_EMAIL_ID' | 'EMAIL_NOT_FOUND' | 'EMAIL_NOT_FAILED' | 'WISHLIST_FULL' | 'NOT_VERIFIED_BUYER' | 'REVIEW_NOT_FOUND' | 'INVALID_REVIEW_ID' | 'REFERRALS_DISABLED' | 'REFERRAL_NOT_FOUND' | 'REFERRAL_OWN_CODE' | 'REFERRAL_NOT_FIRST_ORDER' | 'REFERRAL_MIN_SUBTOTAL' | 'CREDIT_NOT_ENOUGH' | 'CREDIT_OVER_LIMIT' | 'CREDIT_CODE_INVALID' | 'CREDIT_CODE_EXPIRED' | 'INVALID_REDEMPTION_ID' | 'REDEMPTION_NOT_FOUND';
+export type ErrorCode = 'INTERNAL_SERVER_ERROR' | 'VALIDATION_FAILED' | 'INVALID_PAGE_PARAMETER' | 'INVALID_PRICE_FILTER' | 'INVALID_QUERY_PARAMETER' | 'ROUTE_NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'TOO_MANY_REQUESTS' | 'INVALID_CREDENTIALS' | 'MISSING_REFRESH_TOKEN' | 'INVALID_REFRESH_TOKEN' | 'USER_ALREADY_EXISTS' | 'FORBIDDEN' | 'INVALID_TOKEN_CLAIMS' | 'USER_NOT_FOUND' | 'INVALID_USER_ID' | 'CUSTOMER_NOT_FOUND' | 'ADMIN_NOT_FOUND' | 'ALREADY_ADMIN' | 'CANNOT_REMOVE_SELF' | 'LAST_ADMIN' | 'MISSING_ACCESS_TOKEN' | 'INVALID_ACCESS_TOKEN' | 'INVALID_RESET_TOKEN' | 'MAIL_UNAVAILABLE' | 'GOOGLE_UNAVAILABLE' | 'GUEST_NOT_ALLOWED' | 'PRODUCT_NOT_FOUND' | 'INVALID_PRODUCT_ID' | 'VARIANT_NOT_FOUND' | 'INVALID_VARIANT_ID' | 'VARIANT_ALREADY_EXISTS' | 'DEFAULT_VARIANT_EXISTS' | 'BLANK_NOT_FOUND' | 'GARMENT_NOT_FOUND' | 'INVALID_BLANK_ID' | 'BLANK_ALREADY_EXISTS' | 'ATTRIBUTE_NOT_FOUND' | 'INVALID_ATTRIBUTE_ID' | 'ATTRIBUTE_ALREADY_EXISTS' | 'SLIDE_NOT_FOUND' | 'INVALID_SLIDE_ID' | 'SLIDES_FULL' | 'INVALID_SLIDE_ORDER' | 'CATEGORY_NOT_FOUND' | 'INVALID_CATEGORY_ID' | 'CATEGORY_ALREADY_EXISTS' | 'SELF_REFERENCING_CATEGORY' | 'CYCLIC_CATEGORY_REFERENCE' | 'VARIANT_UNAVAILABLE' | 'INSUFFICIENT_STOCK' | 'CART_QUANTITY_LIMIT' | 'CART_FULL' | 'CART_ITEM_NOT_FOUND' | 'COUPON_NOT_FOUND' | 'COUPON_EXPIRED' | 'COUPON_MIN_SUBTOTAL' | 'COUPON_USED_UP' | 'COUPON_ALREADY_USED' | 'COUPON_ALREADY_EXISTS' | 'COUPON_IN_USE' | 'INVALID_COUPON_ID' | 'CART_EMPTY' | 'CART_HAS_ISSUES' | 'PAYMENTS_UNAVAILABLE' | 'PAYMENT_PROVIDER_ERROR' | 'INVALID_WEBHOOK_SIGNATURE' | 'INVALID_SESSION_ID' | 'ORDER_NOT_FOUND' | 'INVALID_ORDER_TRANSITION' | 'ORDER_ALREADY_PAID' | 'REFUND_REFUSED' | 'INVALID_REFUND' | 'REFUND_TOO_LARGE' | 'REFUND_REQUEST_REUSED' | 'INVALID_ORDER_NUMBER' | 'ADDRESS_NOT_FOUND' | 'INVALID_ADDRESS_ID' | 'INVALID_EMAIL_ID' | 'EMAIL_NOT_FOUND' | 'EMAIL_NOT_FAILED' | 'WISHLIST_FULL' | 'NOT_VERIFIED_BUYER' | 'REVIEW_NOT_FOUND' | 'INVALID_REVIEW_ID' | 'REFERRALS_DISABLED' | 'REFERRAL_NOT_FOUND' | 'REFERRAL_OWN_CODE' | 'REFERRAL_NOT_FIRST_ORDER' | 'REFERRAL_MIN_SUBTOTAL' | 'CREDIT_NOT_ENOUGH' | 'CREDIT_OVER_LIMIT' | 'CREDIT_CODE_INVALID' | 'CREDIT_CODE_EXPIRED' | 'INVALID_REDEMPTION_ID' | 'REDEMPTION_NOT_FOUND';
 
 /**
  * One invalid field; `field` is a react-hook-form style path such as `images.1`.
@@ -1419,6 +1419,67 @@ export type ReferralRule = {
     credit_expiry_months: number | null;
 };
 
+export type HomeSlideListResponse = {
+    success: true;
+    message: string;
+    data: Array<HomeSlide>;
+};
+
+/**
+ * An active landing-page slide, as shoppers see it.
+ */
+export type HomeSlide = {
+    id: string;
+    image: string;
+    title: string;
+    body: string | null;
+    href: string | null;
+};
+
+export type AdminHomeSlideListResponse = {
+    success: true;
+    message: string;
+    data: Array<AdminHomeSlide>;
+};
+
+export type AdminHomeSlide = {
+    id: string;
+    image: string;
+    title: string;
+    body: string | null;
+    href: string | null;
+    image_public_id: string;
+    position: number;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type AdminHomeSlideResponse = {
+    success: true;
+    message: string;
+    data: AdminHomeSlide;
+};
+
+/**
+ * A slide's picture (a Cloudinary upload), title, optional line of copy, optional link, and whether shoppers see it.
+ */
+export type HomeSlideBody = {
+    image: string;
+    image_public_id: string;
+    title: string;
+    body?: string | null;
+    href?: string | null;
+    is_active?: boolean;
+};
+
+/**
+ * Every slide's id, in the order shoppers should see them.
+ */
+export type HomeSlideOrderBody = {
+    ids: Array<string>;
+};
+
 export type AdminStatsResponse = {
     success: true;
     message: string;
@@ -1515,6 +1576,7 @@ export type AdminStats = {
         variant_id: string;
         sku: string | null;
         stock: number;
+        garment: string | null;
     }>;
     recent_orders: Array<{
         id: string;
@@ -5232,6 +5294,228 @@ export type GetStoreSettingsResponses = {
 };
 
 export type GetStoreSettingsResponse = GetStoreSettingsResponses[keyof GetStoreSettingsResponses];
+
+export type ListHomeSlidesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/slides';
+};
+
+export type ListHomeSlidesErrors = {
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type ListHomeSlidesError = ListHomeSlidesErrors[keyof ListHomeSlidesErrors];
+
+export type ListHomeSlidesResponses = {
+    /**
+     * Slides fetched
+     */
+    200: HomeSlideListResponse;
+};
+
+export type ListHomeSlidesResponse = ListHomeSlidesResponses[keyof ListHomeSlidesResponses];
+
+export type AdminListSlidesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/slides';
+};
+
+export type AdminListSlidesErrors = {
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminListSlidesError = AdminListSlidesErrors[keyof AdminListSlidesErrors];
+
+export type AdminListSlidesResponses = {
+    /**
+     * Slides fetched
+     */
+    200: AdminHomeSlideListResponse;
+};
+
+export type AdminListSlidesResponse = AdminListSlidesResponses[keyof AdminListSlidesResponses];
+
+export type AdminCreateSlideData = {
+    body: HomeSlideBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/slides';
+};
+
+export type AdminCreateSlideErrors = {
+    /**
+     * Invalid body, or a picture that isn't an admin upload (VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * Already 8 slides (SLIDES_FULL)
+     */
+    409: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminCreateSlideError = AdminCreateSlideErrors[keyof AdminCreateSlideErrors];
+
+export type AdminCreateSlideResponses = {
+    /**
+     * Slide created
+     */
+    201: AdminHomeSlideResponse;
+};
+
+export type AdminCreateSlideResponse = AdminCreateSlideResponses[keyof AdminCreateSlideResponses];
+
+export type AdminOrderSlidesData = {
+    body: HomeSlideOrderBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/slides/order';
+};
+
+export type AdminOrderSlidesErrors = {
+    /**
+     * Invalid body, or the ids aren't every slide (VALIDATION_FAILED, INVALID_SLIDE_ORDER)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminOrderSlidesError = AdminOrderSlidesErrors[keyof AdminOrderSlidesErrors];
+
+export type AdminOrderSlidesResponses = {
+    /**
+     * Slides in the new order
+     */
+    200: AdminHomeSlideListResponse;
+};
+
+export type AdminOrderSlidesResponse = AdminOrderSlidesResponses[keyof AdminOrderSlidesResponses];
+
+export type AdminDeleteSlideData = {
+    body?: never;
+    path: {
+        slideID: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/slides/{slideID}';
+};
+
+export type AdminDeleteSlideErrors = {
+    /**
+     * Invalid id (INVALID_SLIDE_ID)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * No such slide (SLIDE_NOT_FOUND)
+     */
+    404: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminDeleteSlideError = AdminDeleteSlideErrors[keyof AdminDeleteSlideErrors];
+
+export type AdminDeleteSlideResponses = {
+    /**
+     * Slide deleted
+     */
+    200: MessageResponse;
+};
+
+export type AdminDeleteSlideResponse = AdminDeleteSlideResponses[keyof AdminDeleteSlideResponses];
+
+export type AdminUpdateSlideData = {
+    body: HomeSlideBody;
+    path: {
+        slideID: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/slides/{slideID}';
+};
+
+export type AdminUpdateSlideErrors = {
+    /**
+     * Invalid id or body (INVALID_SLIDE_ID, VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * No such slide (SLIDE_NOT_FOUND)
+     */
+    404: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminUpdateSlideError = AdminUpdateSlideErrors[keyof AdminUpdateSlideErrors];
+
+export type AdminUpdateSlideResponses = {
+    /**
+     * Slide saved
+     */
+    200: AdminHomeSlideResponse;
+};
+
+export type AdminUpdateSlideResponse = AdminUpdateSlideResponses[keyof AdminUpdateSlideResponses];
 
 export type AdminGetStatsData = {
     body?: never;

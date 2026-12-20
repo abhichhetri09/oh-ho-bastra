@@ -45,7 +45,7 @@ export function Hero() {
           className="animate-rise mt-6 flex flex-wrap items-center justify-between gap-6"
           style={{ "--i": 5 } as React.CSSProperties}
         >
-          <p className="max-w-sm text-sm leading-relaxed opacity-85 sm:text-base">
+          <p className="max-w-2xl text-sm leading-relaxed opacity-85 sm:text-base">
             {hero.body}
           </p>
           <Link

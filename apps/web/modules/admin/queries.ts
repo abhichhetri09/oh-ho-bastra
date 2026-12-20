@@ -6,6 +6,7 @@ import {
   adminGetCounts,
   adminListAdmins,
   adminListAttributes,
+  adminListSlides,
   adminListGarments,
   adminListBlanks,
   adminGetCreditAccount,
@@ -119,6 +120,17 @@ export function useAdminGarments() {
     queryKey: adminKeys.garments(),
     queryFn: async ({ signal }) => {
       const { data } = await adminListGarments({ signal, throwOnError: true });
+      return data.data;
+    },
+  });
+}
+
+/** Every home slide, hidden ones too, in order. */
+export function useAdminSlides() {
+  return useQuery({
+    queryKey: adminKeys.slides(),
+    queryFn: async ({ signal }) => {
+      const { data } = await adminListSlides({ signal, throwOnError: true });
       return data.data;
     },
   });

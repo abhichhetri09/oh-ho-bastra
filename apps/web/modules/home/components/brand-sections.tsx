@@ -57,7 +57,7 @@ export function BrandMarquee() {
       aria-hidden
       className="overflow-hidden bg-primary py-4 text-primary-foreground sm:py-6"
     >
-      <div className="animate-marquee flex w-max [animation-duration:35s]">
+      <div className="animate-marquee flex w-max [animation-duration:100s]">
         {[0, 1].map((copy) => (
           <div key={copy} className="flex shrink-0 items-center">
             {words.map((word, i) => (

@@ -34,6 +34,7 @@ export const adminKeys = {
   // under blanks, so a change to the blanks refetches it too
   garments: () => [...adminKeys.all, "blanks", "garments"] as const,
   attributes: () => [...adminKeys.all, "attributes"] as const,
+  slides: () => [...adminKeys.all, "slides"] as const,
   inventoryList: (filters: AdminInventoryFilters) =>
     [...adminKeys.inventory(), filters] as const,
   emails: () => [...adminKeys.all, "emails"] as const,
