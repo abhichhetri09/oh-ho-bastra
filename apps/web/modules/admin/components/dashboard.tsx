@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowDownRightIcon,
   ArrowRightIcon,
@@ -27,6 +28,7 @@ import {
   DEFAULT_STATS_RANGE,
   STATS_RANGES,
 } from "../lib/stats";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminStats } from "../queries";
 import { Panel } from "./panel";
 import { SalesChart } from "./sales-chart";
@@ -504,6 +506,7 @@ function RecentReviews({ reviews }: { reviews: AdminStats["recent_reviews"] }) {
 }
 
 function RecentOrders({ orders }: { orders: AdminStats["recent_orders"] }) {
+  const router = useRouter();
   return (
     <Panel
       title="Recent orders"
@@ -539,11 +542,18 @@ function RecentOrders({ orders }: { orders: AdminStats["recent_orders"] }) {
             </thead>
             <tbody className="divide-y divide-border">
               {orders.map((order) => (
-                <tr key={order.id}>
+                <tr
+                  key={order.id}
+                  className="group cursor-pointer transition-colors hover:bg-muted/50"
+                  onClick={(e) => {
+                    if (rowClickIgnored(e.target)) return;
+                    router.push(`/admin/orders/${order.number}`);
+                  }}
+                >
                   <td className="h-12 px-5 font-mono text-xs whitespace-nowrap">
                     <Link
                       href={`/admin/orders/${order.number}`}
-                      className="hover:underline"
+                      className="outline-none group-hover:underline focus-visible:underline"
                     >
                       {orderLabel(order.number)}
                     </Link>

@@ -34,6 +34,7 @@ import { isLightSwatch, swatchColor } from "@/lib/swatches";
 import { cn } from "@/lib/utils";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
+import { rowClickIgnored } from "../lib/row-click";
 import type { StoredImage } from "../lib/upload";
 import { useAdminVariants } from "../queries";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -203,7 +204,14 @@ export function VariantsPanel({
           </TableHeader>
           <TableBody>
             {list.map((variant) => (
-              <TableRow key={variant.id}>
+              <TableRow
+                key={variant.id}
+                className="group cursor-pointer"
+                onClick={(e) => {
+                  if (rowClickIgnored(e.target)) return;
+                  setEditing(variant);
+                }}
+              >
                 <TableCell className="pl-5">
                   <div className="flex items-center gap-3">
                     <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-media bg-surface">

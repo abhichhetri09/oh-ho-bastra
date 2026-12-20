@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import type {
@@ -39,6 +40,7 @@ import {
   adminInventorySearch,
   type AdminInventoryFilters,
 } from "../lib/order-filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { adminKeys } from "../keys";
 import { useAdminInventory, useCategoryTree } from "../queries";
 import { PageNav } from "./page-nav";
@@ -78,6 +80,7 @@ export function InventoryTable({
   const debounced = useDebouncedValue(search.trim(), 300);
   const inventory = useAdminInventory(filters);
   const tree = useCategoryTree();
+  const router = useRouter();
   const categoryItems = useMemo(
     () => [
       { value: ALL, label: "All categories", depth: 0 },
@@ -329,8 +332,16 @@ export function InventoryTable({
                   ? `${row.product_name}, ${options}`
                   : row.product_name;
                 const hidden = !row.is_active || !row.product_active;
+                const href = `/admin/products/${row.product_id}?variant=${row.variant_id}#variants`;
                 return (
-                  <TableRow key={row.variant_id}>
+                  <TableRow
+                    key={row.variant_id}
+                    className="group cursor-pointer"
+                    onClick={(e) => {
+                      if (rowClickIgnored(e.target)) return;
+                      router.push(href);
+                    }}
+                  >
                     <TableCell className="max-w-[22rem]">
                       <div className="flex items-center gap-3">
                         <div className="relative size-10 shrink-0 overflow-hidden rounded-media bg-muted">
@@ -346,8 +357,8 @@ export function InventoryTable({
                         </div>
                         <div className="min-w-0">
                           <Link
-                            href={`/admin/products/${row.product_id}#variants`}
-                            className="block truncate hover:underline"
+                            href={href}
+                            className="block truncate outline-none group-hover:underline focus-visible:underline"
                           >
                             {row.product_name}
                           </Link>

@@ -34,6 +34,7 @@ import {
   EMPTY_ORDER_FILTERS,
   type AdminOrderFilters,
 } from "../lib/order-filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminCounts, useAdminOrders } from "../queries";
 import { FilterableHead } from "./filterable-head";
 import { PageNav } from "./page-nav";
@@ -326,7 +327,7 @@ export function OrdersTable({ initial }: { initial: AdminOrderFilters }) {
                   // Safari ignores position on <tr>, so the overlay of every
                   // row would cover the whole table.
                   onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a")) return;
+                    if (rowClickIgnored(e.target)) return;
                     router.push(`${PATH}/${order.number}`);
                   }}
                   className="group cursor-pointer"

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   HandshakeIcon,
   MagnifyingGlassIcon,
@@ -33,6 +34,7 @@ import {
   adminReferralsSearch,
   type AdminReferralFilters,
 } from "../lib/order-filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminReferrals } from "../queries";
 import { PageNav } from "./page-nav";
 import { SortableHead } from "./sortable-head";
@@ -67,6 +69,7 @@ export function ReferralsTable({ initial }: { initial: AdminReferralFilters }) {
   const [search, setSearch] = useState(initial.q);
   const debounced = useDebouncedValue(search.trim(), 300);
   const referrals = useAdminReferrals(filters);
+  const router = useRouter();
 
   useEffect(() => {
     setFilters((f) =>
@@ -204,11 +207,18 @@ export function ReferralsTable({ initial }: { initial: AdminReferralFilters }) {
               </TableRow>
             ) : (
               rows.map((r) => (
-                <TableRow key={r.id}>
+                <TableRow
+                  key={r.id}
+                  className="group cursor-pointer"
+                  onClick={(e) => {
+                    if (rowClickIgnored(e.target)) return;
+                    router.push(`/admin/customers/${r.referrer_id}`);
+                  }}
+                >
                   <TableCell>
                     <Link
                       href={`/admin/customers/${r.referrer_id}`}
-                      className="link-underline"
+                      className="outline-none group-hover:underline focus-visible:underline"
                     >
                       {r.referrer_name}
                     </Link>
@@ -220,7 +230,7 @@ export function ReferralsTable({ initial }: { initial: AdminReferralFilters }) {
                   <TableCell>
                     <Link
                       href={`/admin/orders/${r.order_number}`}
-                      className="link-underline font-mono text-xs"
+                      className="font-mono text-xs outline-none hover:underline focus-visible:underline"
                     >
                       OHB-{r.order_number}
                     </Link>

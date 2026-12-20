@@ -156,7 +156,7 @@ function CustomerOrders({ id, placed }: { id: string; placed: number }) {
               <li key={o.id}>
                 <Link
                   href={`/admin/orders/${o.number}`}
-                  className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-3 text-[0.8125rem] sm:grid-cols-[7rem_1fr_auto_auto]"
+                  className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-3 text-[0.8125rem] transition-colors hover:bg-muted/50 sm:grid-cols-[7rem_1fr_auto_auto]"
                 >
                   <span className="font-mono text-xs group-hover:underline">
                     {orderLabel(o.number)}

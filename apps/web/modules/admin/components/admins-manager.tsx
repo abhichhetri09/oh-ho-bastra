@@ -37,6 +37,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
 import { adminUsersSearch, type AdminUserFilters } from "../lib/order-filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminAdmins } from "../queries";
 import { PageNav } from "./page-nav";
 import { SortableHead } from "./sortable-head";
@@ -285,8 +286,7 @@ export function AdminsManager({ initial }: { initial: AdminUserFilters }) {
                     <TableRow
                       key={user.id}
                       onClick={(e) => {
-                        if ((e.target as HTMLElement).closest("a, button"))
-                          return;
+                        if (rowClickIgnored(e.target)) return;
                         openUser(user);
                       }}
                       className="group cursor-pointer"

@@ -75,6 +75,7 @@ import {
   adminCouponsSearch,
   type AdminCouponFilters,
 } from "../lib/order-filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminCoupons } from "../queries";
 import { PageNav } from "./page-nav";
 import { SortableHead } from "./sortable-head";
@@ -336,9 +337,15 @@ function CouponRow({
   const used = coupon.redemptions > 0;
 
   return (
-    <TableRow>
+    <TableRow
+      className="group cursor-pointer"
+      onClick={(e) => {
+        if (rowClickIgnored(e.target)) return;
+        onEdit();
+      }}
+    >
       <TableCell className="font-mono text-[0.8125rem] tracking-[0.06em]">
-        {coupon.code}
+        <span className="group-hover:underline">{coupon.code}</span>
       </TableCell>
       <TableCell className="whitespace-nowrap">{couponValue(coupon)}</TableCell>
       <TableCell className="text-muted-foreground tabular-nums">

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowSquareOutIcon,
   DotsThreeIcon,
@@ -52,6 +53,7 @@ import {
   EMPTY_FILTERS,
   type AdminProductFilters,
 } from "../lib/filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminProducts, useCategoryTree } from "../queries";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageNav } from "./page-nav";
@@ -477,8 +479,16 @@ function ProductRow({
 }) {
   const href = `/admin/products/${product.id}`;
   const [image] = product.images;
+  const router = useRouter();
   return (
-    <TableRow className="group" data-state={selected ? "selected" : undefined}>
+    <TableRow
+      className="group cursor-pointer"
+      data-state={selected ? "selected" : undefined}
+      onClick={(e) => {
+        if (rowClickIgnored(e.target)) return;
+        router.push(href);
+      }}
+    >
       <TableCell>
         <Checkbox
           checked={selected}

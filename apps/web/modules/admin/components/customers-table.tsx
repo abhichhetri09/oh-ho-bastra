@@ -25,6 +25,7 @@ import {
   adminCustomersSearch,
   type AdminCustomerFilters,
 } from "../lib/order-filters";
+import { rowClickIgnored } from "../lib/row-click";
 import { useAdminCustomers } from "../queries";
 import { PageNav } from "./page-nav";
 import { SortableHead } from "./sortable-head";
@@ -172,7 +173,7 @@ export function CustomersTable({ initial }: { initial: AdminCustomerFilters }) {
                   // Safari ignores position on <tr>, so the overlay of every
                   // row would cover the whole table.
                   onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a")) return;
+                    if (rowClickIgnored(e.target)) return;
                     router.push(`${PATH}/${customer.id}`);
                   }}
                   className="group cursor-pointer"

@@ -585,7 +585,7 @@ function BlankRow({
     "h-8 rounded-field border border-transparent bg-transparent px-2 text-[0.8125rem] outline-none transition-colors hover:border-input focus:border-ring focus:bg-background disabled:opacity-60";
 
   return (
-    <TableRow>
+    <TableRow className="group">
       {columns.map((c, i) => {
         const value = blank.options.find((o) => o.name === c)?.value;
         const hex = value ? swatches.get(value) : undefined;
