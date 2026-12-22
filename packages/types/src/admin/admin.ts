@@ -8,8 +8,11 @@ import {
   Timestamp,
   Uuid,
 } from "../api/response";
+import { MAX_LINE_QUANTITY } from "../cart/cart";
 import {
+  AddressInputSchema,
   AddressSchema,
+  CheckoutEmailSchema,
   OrderItemSchema,
   OrderSchema,
   OrderStatusSchema,
@@ -288,6 +291,44 @@ export const OrderTrackingBodySchema = z
   })
   .meta({ id: "OrderTrackingBody" });
 export type OrderTrackingBody = z.infer<typeof OrderTrackingBodySchema>;
+
+export const OrderEditItemSchema = z
+  .object({
+    id: Uuid.optional().describe(
+      "An existing line. Omit it to add the variant as a new line.",
+    ),
+    variant_id: Uuid.describe("The variant this line ships"),
+    quantity: z
+      .int()
+      .min(1)
+      .max(MAX_LINE_QUANTITY)
+      .describe(`1 to ${MAX_LINE_QUANTITY}`),
+  })
+  .meta({ id: "OrderEditItem" });
+export type OrderEditItem = z.infer<typeof OrderEditItemSchema>;
+
+export const OrderEditBodySchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(CheckoutEmailSchema)
+      .describe("Where the order's emails go. Trimmed and lowercased."),
+    shipping_address: AddressInputSchema.describe(
+      "The address the parcel is sent to. Changing it does not change the shipping already charged.",
+    ),
+    items: z
+      .array(OrderEditItemSchema)
+      .min(1)
+      .max(50)
+      .optional()
+      .describe(
+        "The lines the order should have. Only a paid order that hasn't shipped and has no refund. Omit to leave the items as they are. The amount already paid stays; the order total follows the new lines. Shipping and any discount stay as charged.",
+      ),
+  })
+  .meta({ id: "OrderEditBody" });
+export type OrderEditBody = z.infer<typeof OrderEditBodySchema>;
 
 export const RefundOrderBodySchema = z
   .object({

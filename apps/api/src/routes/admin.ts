@@ -5,6 +5,7 @@ import {
   AnnouncementsBodySchema,
   StoreLogoBodySchema,
   BusinessDetailsBodySchema,
+  OrderEditBodySchema,
   OrderTrackingBodySchema,
   RefundOrderBodySchema,
   ShipOrderBodySchema,
@@ -24,6 +25,7 @@ import {
   trimSpace,
   MAX_SEARCH,
 } from "../admin/filters";
+import { editOrder } from "../admin/edit-order";
 import { respondOrder } from "../admin/order-detail";
 import { storeSettings } from "../catalog/settings";
 import {
@@ -417,6 +419,19 @@ export function adminRoutes(api: Group, deps: Deps) {
       return;
     }
     await respondOrder(req, res, db, order, "Order fetched");
+  });
+
+  /**
+   * EditOrder sets the email and shipping address, and the lines when the
+   * body includes them. The amount already paid stays. A cancelled or
+   * refunded order is left as it is.
+   */
+  admin.put("/orders/:number", async (req, res) => {
+    const number = pathNumber(req, res);
+    if (number === null) return;
+    const body = parseBody(OrderEditBodySchema, req, res);
+    if (body === null) return;
+    await changed(req, res, editOrder(db, number, body), "Order updated");
   });
 
   /** Answers a fulfilment change with the order as it now is. */

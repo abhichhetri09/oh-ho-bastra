@@ -297,6 +297,28 @@ export function registerAdminPaths() {
 
   operation({
     method: "put",
+    path: "/api/v1/admin/orders/{number}",
+    operationId: "adminEditOrder",
+    tag: "Admin",
+    summary: "Edit an order",
+    description:
+      "Sets the email and shipping address. items, when given, replaces the lines of a paid order that hasn't shipped and has no refund: stock follows, the order total is recalculated, and shipping, any discount and the amount already paid stay. A cancelled or refunded order cannot be edited. Later emails go to the new address.",
+    auth: "admin",
+    request: { params: number, ...body(schemas.OrderEditBodySchema) },
+    success: {
+      status: 200,
+      description: "Order updated",
+      schema: schemas.AdminOrderDetailResponseSchema,
+    },
+    errors: {
+      400: "Invalid order number or body (INVALID_ORDER_NUMBER, VALIDATION_FAILED)",
+      404: orderErrors[404],
+      409: "The order cannot be edited that way (INVALID_ORDER_TRANSITION)",
+    },
+  });
+
+  operation({
+    method: "put",
     path: "/api/v1/admin/orders/{number}/tracking",
     operationId: "adminSetOrderTracking",
     tag: "Admin",

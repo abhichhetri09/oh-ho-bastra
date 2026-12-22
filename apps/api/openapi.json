@@ -6046,6 +6046,103 @@
           }
         }
       },
+      "OrderEditBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Where the order's emails go. Trimmed and lowercased."
+          },
+          "shipping_address": {
+            "type": "object",
+            "properties": {
+              "full_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 6,
+                "maxLength": 20
+              },
+              "line1": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "line2": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "region": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12
+              },
+              "country": {
+                "$ref": "#/components/schemas/Country"
+              }
+            },
+            "required": [
+              "full_name",
+              "phone",
+              "line1",
+              "city",
+              "postal_code",
+              "country"
+            ],
+            "description": "The address the parcel is sent to. Changing it does not change the shipping already charged."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderEditItem"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "The lines the order should have. Only a paid order that hasn't shipped and has no refund. Omit to leave the items as they are. The amount already paid stays; the order total follows the new lines. Shipping and any discount stay as charged."
+          }
+        },
+        "required": [
+          "email",
+          "shipping_address"
+        ]
+      },
+      "OrderEditItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An existing line. Omit it to add the variant as a new line."
+          },
+          "variant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The variant this line ships"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "1 to 10"
+          }
+        },
+        "required": [
+          "variant_id",
+          "quantity"
+        ]
+      },
       "OrderTrackingBody": {
         "type": "object",
         "properties": {
@@ -7095,7 +7192,37 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000,
-            "description": "The count each new blank starts with"
+            "description": "The count a new blank starts with when counts does not name it"
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "description": "The option values, in the same order as options"
+                },
+                "stock": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "values",
+                "stock"
+              ]
+            },
+            "maxItems": 200,
+            "description": "Starting stock for a new colour and size. A combination left out uses stock. A blank that already exists keeps its own count."
           }
         },
         "required": [
@@ -7104,7 +7231,7 @@
           "price",
           "stock"
         ],
-        "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". A blank of that name already joins the garment and keeps its stock."
+        "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". A blank of that name already joins the garment and keeps its stock. counts sets the starting stock of each new combination."
       },
       "BlankResponse": {
         "type": "object",
@@ -14681,6 +14808,112 @@
             }
           }
         }
+      },
+      "put": {
+        "operationId": "adminEditOrder",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Edit an order",
+        "description": "Sets the email and shipping address. items, when given, replaces the lines of a paid order that hasn't shipped and has no refund: stock follows, the order total is recalculated, and shipping, any discount and the amount already paid stay. A cancelled or refunded order cannot be edited. Later emails go to the new address.",
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "number",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderEditBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid order number or body (INVALID_ORDER_NUMBER, VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No order with that number (ORDER_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The order cannot be edited that way (INVALID_ORDER_TRANSITION)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_SERVER_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/orders/{number}/ship": {
@@ -16882,7 +17115,7 @@
           "Admin"
         ],
         "summary": "Make a garment's blanks",
-        "description": "One blank per combination of the options, named \"Garment, Black, M\", with the price. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.",
+        "description": "One blank per combination of the options, named \"Garment, Black, M\", with the price. counts sets each new blank's starting stock; a combination left out uses stock. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.",
         "security": [
           {
             "accessTokenCookie": []

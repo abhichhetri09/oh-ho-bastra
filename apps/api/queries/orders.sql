@@ -234,6 +234,82 @@ WHERE number = sqlc.arg(number)
        OR (status = 'partially_refunded' AND shipped_at IS NOT NULL))
 RETURNING *;
 
+-- name: UpdateOrderDetails :one
+-- Sets the email and shipping address of an order that is not cancelled
+-- or refunded. No row when the order is one of those.
+UPDATE orders
+SET email = @email,
+    shipping_address = @shipping_address,
+    updated_at = now()
+WHERE number = @number
+  AND status NOT IN ('cancelled', 'refunded')
+RETURNING *;
+
+-- name: GetOrderVariants :many
+-- The catalog snapshot for variants an admin puts on an order. price is
+-- what the variant sells at now.
+SELECT
+    pv.id,
+    pv.product_id,
+    p.name AS product_name,
+    p.slug AS product_slug,
+    pv.sku,
+    COALESCE(pv.images[1], p.images[1], '')::text AS image,
+    vp.price,
+    pv.blank_id,
+    EXISTS (SELECT 1 FROM storefront_variants sv WHERE sv.id = pv.id) AS available,
+    (
+        SELECT COALESCE(
+            json_agg(
+                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)
+                ORDER BY po.name
+            ),
+            '[]'::json
+        )
+        FROM variant_option_values vov
+        JOIN product_option_values pov ON pov.id = vov.option_value_id
+        JOIN product_options po ON po.id = pov.option_id
+        WHERE vov.variant_id = pv.id
+    ) AS options
+FROM product_variants pv
+JOIN products p ON p.id = pv.product_id
+JOIN variant_prices vp ON vp.id = pv.id
+WHERE pv.id = ANY(@ids::uuid[]);
+
+-- name: UpdateOrderItem :exec
+-- Rewrites a line after an admin changes its variant or quantity.
+UPDATE order_items
+SET variant_id = @variant_id,
+    product_id = @product_id,
+    product_name = @product_name,
+    product_slug = @product_slug,
+    sku = @sku,
+    options = @options,
+    image = @image,
+    unit_price = @unit_price,
+    quantity = @quantity,
+    line_total = @line_total,
+    stock_shortfall = 0
+WHERE id = @id AND order_id = @order_id;
+
+-- name: DeleteOrderItemsExcept :exec
+-- Drops the lines an admin removed. keep is the ids that stay.
+DELETE FROM order_items
+WHERE order_id = @order_id
+  AND NOT (id = ANY(@keep::uuid[]));
+
+-- name: UpdateOrderAfterEdit :one
+-- Saves an admin's contact details and, when items changed, the new totals.
+-- Shipping, discount and credit stay as the order was charged.
+UPDATE orders
+SET email = @email,
+    shipping_address = @shipping_address,
+    subtotal = @subtotal,
+    total = @total,
+    updated_at = now()
+WHERE id = @id
+RETURNING *;
+
 -- name: ShipOrder :one
 -- A partly refunded order keeps that status; shipped_at says it shipped.
 UPDATE orders SET status = CASE WHEN status = 'partially_refunded' THEN status ELSE 'shipped' END, shipped_at = now(), tracking_number = sqlc.narg(tracking_number)

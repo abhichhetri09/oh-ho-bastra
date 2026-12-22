@@ -2066,6 +2066,45 @@ export type ShipOrderBody = {
     tracking_number?: string;
 };
 
+export type OrderEditBody = {
+    /**
+     * Where the order's emails go. Trimmed and lowercased.
+     */
+    email: string;
+    /**
+     * The address the parcel is sent to. Changing it does not change the shipping already charged.
+     */
+    shipping_address: {
+        full_name: string;
+        phone: string;
+        line1: string;
+        line2?: string;
+        city: string;
+        region?: string;
+        postal_code: string;
+        country: Country;
+    };
+    /**
+     * The lines the order should have. Only a paid order that hasn't shipped and has no refund. Omit to leave the items as they are. The amount already paid stays; the order total follows the new lines. Shipping and any discount stay as charged.
+     */
+    items?: Array<OrderEditItem>;
+};
+
+export type OrderEditItem = {
+    /**
+     * An existing line. Omit it to add the variant as a new line.
+     */
+    id?: string;
+    /**
+     * The variant this line ships
+     */
+    variant_id: string;
+    /**
+     * 1 to 10
+     */
+    quantity: number;
+};
+
 export type OrderTrackingBody = {
     /**
      * The carrier's tracking number; empty removes it.
@@ -2460,7 +2499,7 @@ export type Blank = {
 };
 
 /**
- * A garment and its options: one blank is made per combination, named "Garment, Black, M". A blank of that name already joins the garment and keeps its stock.
+ * A garment and its options: one blank is made per combination, named "Garment, Black, M". A blank of that name already joins the garment and keeps its stock. counts sets the starting stock of each new combination.
  */
 export type GarmentBody = {
     garment: string;
@@ -2474,9 +2513,19 @@ export type GarmentBody = {
      */
     price: number;
     /**
-     * The count each new blank starts with
+     * The count a new blank starts with when counts does not name it
      */
     stock: number;
+    /**
+     * Starting stock for a new colour and size. A combination left out uses stock. A blank that already exists keeps its own count.
+     */
+    counts?: Array<{
+        /**
+         * The option values, in the same order as options
+         */
+        values: Array<string>;
+        stock: number;
+    }>;
 };
 
 export type BlankResponse = {
@@ -6061,6 +6110,53 @@ export type AdminGetOrderResponses = {
 };
 
 export type AdminGetOrderResponse = AdminGetOrderResponses[keyof AdminGetOrderResponses];
+
+export type AdminEditOrderData = {
+    body: OrderEditBody;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/admin/orders/{number}';
+};
+
+export type AdminEditOrderErrors = {
+    /**
+     * Invalid order number or body (INVALID_ORDER_NUMBER, VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * No order with that number (ORDER_NOT_FOUND)
+     */
+    404: ApiError;
+    /**
+     * The order cannot be edited that way (INVALID_ORDER_TRANSITION)
+     */
+    409: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminEditOrderError = AdminEditOrderErrors[keyof AdminEditOrderErrors];
+
+export type AdminEditOrderResponses = {
+    /**
+     * Order updated
+     */
+    200: AdminOrderDetailResponse;
+};
+
+export type AdminEditOrderResponse = AdminEditOrderResponses[keyof AdminEditOrderResponses];
 
 export type AdminShipOrderData = {
     body: ShipOrderBody;

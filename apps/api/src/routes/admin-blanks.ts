@@ -79,8 +79,10 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
 
   /**
    * Makes a garment: one blank per combination of its options, named
-   * "Classic tee, Black, M". A blank of that name already joins the
-   * garment and keeps its counted stock, so sending it again is harmless.
+   * "Classic tee, Black, M". counts sets each new blank's starting stock;
+   * a combination left out starts with stock. A blank of that name already
+   * joins the garment and keeps its counted stock, so sending it again is
+   * harmless.
    */
   admin.post("/garments", async (req, res) => {
     const body = parseBody(GarmentBodySchema, req, res);
@@ -88,12 +90,15 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     const lists = body.options.map((o) =>
       o.values.map((value) => ({ name: o.name, type: o.type, value })),
     );
+    const counts = new Map(
+      (body.counts ?? []).map((c) => [c.values.join("|"), c.stock]),
+    );
     const blanks = await withTx(db, async (tx) => {
       const out = [];
       for (const combo of combinations(lists)) {
         const blank = await upsertGarmentBlank(tx, {
           name: [body.garment, ...combo.map((o) => o.value)].join(", "),
-          stock: body.stock,
+          stock: counts.get(combo.map((o) => o.value).join("|")) ?? body.stock,
           garment: body.garment,
           // pg would send a JS array as a Postgres array, not JSON
           options: JSON.stringify(combo),

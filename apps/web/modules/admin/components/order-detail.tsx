@@ -55,11 +55,12 @@ import { adminKeys } from "../keys";
 import { useAdminOrder } from "../queries";
 import { BackLink } from "./page-back";
 import { Panel } from "./panel";
+import { OrderEditDialog } from "./order-edit-dialog";
 import { RefundDialog, type RefundBody } from "./refund-dialog";
 import { OrderStatusBadge } from "./status-badge";
 
 type Action = "ship" | "deliver" | "cancel";
-type Confirm = Exclude<Action, "ship"> | "refund" | null;
+type Confirm = Exclude<Action, "ship"> | "refund" | "edit" | null;
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -206,6 +207,7 @@ export function OrderDetailView({ number }: { number: number }) {
     "delivered",
     "partially_refunded",
   ].includes(o.status);
+  const canEdit = o.status !== "cancelled" && o.status !== "refunded";
 
   return (
     <div className="space-y-6">
@@ -232,6 +234,12 @@ export function OrderDetailView({ number }: { number: number }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <Button variant="outline" onClick={() => setConfirm("edit")}>
+                <PencilSimpleIcon data-icon="inline-start" />
+                Edit order
+              </Button>
+            )}
             {canCancel && (
               <Button variant="outline" onClick={() => setConfirm("cancel")}>
                 <XCircleIcon data-icon="inline-start" />
@@ -301,6 +309,12 @@ export function OrderDetailView({ number }: { number: number }) {
         pendingLabel="Cancelling…"
         pending={act.isPending}
         onConfirm={() => run("cancel")}
+      />
+
+      <OrderEditDialog
+        order={o}
+        open={confirm === "edit"}
+        onOpenChange={(v) => !v && setConfirm(null)}
       />
 
       <RefundDialog

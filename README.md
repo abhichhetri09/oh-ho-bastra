@@ -48,7 +48,7 @@ under the hood it's a full-stack store: an express + typescript api and a next.j
 - dashboard: revenue chart, order counts, average order value, low stock, recent orders
 - products: table with search and filters, an editor with direct-to-cloudinary image uploads (drop files in, reorder, remove), variants, stock and offers
 - categories: a tree editor (add, rename, move under another parent, delete)
-- orders: status tabs and search; ship (with tracking), deliver, cancel and refund through stripe, with optional restock; guest orders are marked as such, with the order's email
+- orders: status tabs and search; ship (with tracking), deliver, cancel and refund through stripe, with optional restock; edit the email, shipping address, and the items of a paid order that hasn't shipped; guest orders are marked as such, with the order's email
 - reviews: publish or hide, which updates the product's rating
 - coupons: create and edit discount codes, switch them on or off, see each one's uses, and delete one nobody has used
 - settings (`/admin/settings`): an overview of where each area stands, then a page each for the store details (the seller's details for the footer, contact and legal pages), appearance (the theme, with a live preview of each, and its headline font and corners), the announcement bar and delivery (the price and the free threshold)

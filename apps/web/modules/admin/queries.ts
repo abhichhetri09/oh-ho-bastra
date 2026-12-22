@@ -106,6 +106,7 @@ export function useAdminVariants(productId: string) {
       });
       return data.data;
     },
+    enabled: productId !== "",
   });
 }
 

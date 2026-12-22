@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { CheckoutService } from "../src/checkout/service";
-import type { User } from "../src/db/gen";
+import { createProductVariant, type User } from "../src/db/gen";
 import { placeOrder, setupCheckoutApp, stockOf } from "./checkout-helpers";
 import { cookieFor, makeUser, signIn } from "./helpers";
 
@@ -185,6 +186,235 @@ describe("POST /admin/orders/:number/refund", () => {
       message: "Payments are not set up on this server",
       code: "PAYMENTS_UNAVAILABLE",
     });
+  });
+});
+
+const EDIT = {
+  email: "  Packing@Example.COM ",
+  shipping_address: {
+    full_name: "  Aino   Virtanen ",
+    phone: "040 123 4567",
+    line1: "Mannerheimintie 1",
+    line2: "A 4",
+    city: "Helsinki",
+    postal_code: "00100",
+    country: "FI",
+  },
+};
+
+describe("PUT /admin/orders/:number", () => {
+  const put = (number: number | string, body: object) =>
+    http()
+      .put(`/api/v1/admin/orders/${number}`)
+      .set("Cookie", admin)
+      .send(body);
+
+  it("sets the email and shipping address, and the customer sees them", async () => {
+    const { number } = await placeOrder(ctx, shopper.id);
+    const before = await http()
+      .get(`/api/v1/admin/orders/${number}`)
+      .set("Cookie", admin);
+    const res = await put(number, EDIT);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Order updated");
+    expect(res.body.data).toMatchObject({
+      status: "paid",
+      email: "packing@example.com",
+      total: before.body.data.total,
+      shipping_address: {
+        full_name: "Aino Virtanen",
+        phone: "040 123 4567",
+        line1: "Mannerheimintie 1",
+        line2: "A 4",
+        city: "Helsinki",
+        region: "",
+        postal_code: "00100",
+        country: "FI",
+      },
+    });
+    expect(res.body.data.items).toEqual(before.body.data.items);
+    const mine = await http()
+      .get(`/api/v1/orders/${number}`)
+      .set("Cookie", cookieFor(cfg, shopper));
+    expect(mine.body.data.email).toBe("packing@example.com");
+    expect(mine.body.data.shipping_address.city).toBe("Helsinki");
+  });
+
+  it("edits a shipped order and refuses a cancelled or refunded one", async () => {
+    const shipped = await placeOrder(ctx, shopper.id);
+    await post(`${shipped.number}/ship`, {});
+    expect((await put(shipped.number, EDIT)).status).toBe(200);
+
+    const pending = await placeOrder(ctx, shopper.id, { paid: false });
+    await post(`${pending.number}/cancel`);
+    const cancelled = await put(pending.number, EDIT);
+    expect(cancelled.status).toBe(409);
+    expect(cancelled.body.code).toBe("INVALID_ORDER_TRANSITION");
+
+    const paid = await placeOrder(ctx, shopper.id);
+    await post(`${paid.number}/refund`, { restock: true });
+    const refunded = await put(paid.number, EDIT);
+    expect(refunded.status).toBe(409);
+    expect(refunded.body.code).toBe("INVALID_ORDER_TRANSITION");
+  });
+
+  it("validates the order number, the body and the order", async () => {
+    expect((await put("abc", EDIT)).body.code).toBe("INVALID_ORDER_NUMBER");
+    expect((await put(99999, EDIT)).status).toBe(404);
+    const { number } = await placeOrder(ctx, shopper.id);
+    const badEmail = await put(number, { ...EDIT, email: "not-an-email" });
+    expect(badEmail.status).toBe(400);
+    expect(badEmail.body.errors[0].field).toBe("email");
+    const badCountry = await put(number, {
+      ...EDIT,
+      shipping_address: { ...EDIT.shipping_address, country: "XX" },
+    });
+    expect(badCountry.status).toBe(400);
+    expect(badCountry.body.errors[0].field).toBe("shipping_address.country");
+  });
+
+  it("is for admins only", async () => {
+    const res = await http()
+      .put("/api/v1/admin/orders/1001")
+      .set("Cookie", cookieFor(cfg, shopper))
+      .send(EDIT);
+    expect(res.status).toBe(403);
+  });
+
+  it("changes a paid order's lines, stock and total, and the customer sees them", async () => {
+    const placed = await placeOrder(ctx, shopper.id, {
+      quantity: 1,
+      stock: 5,
+      price: 2500,
+    });
+    const before = await http()
+      .get(`/api/v1/admin/orders/${placed.number}`)
+      .set("Cookie", admin);
+    const line = before.body.data.items[0];
+    const other = await createProductVariant(db, {
+      product_id: placed.product.id,
+      sku: `SKU-${randomUUID().slice(0, 8)}`,
+      stock: 4,
+      images: [],
+      image_public_ids: [],
+      selling_price: 3000,
+      offer_price: null,
+      offer_expires_at: null,
+      is_default: false,
+      is_active: true,
+      option_combination_key: randomUUID(),
+      blank_id: null,
+    });
+
+    const qty = await put(placed.number, {
+      ...EDIT,
+      items: [{ id: line.id, variant_id: line.variant_id, quantity: 3 }],
+    });
+    expect(qty.status).toBe(200);
+    expect(qty.body.data.items).toHaveLength(1);
+    expect(qty.body.data.items[0]).toMatchObject({
+      id: line.id,
+      variant_id: line.variant_id,
+      quantity: 3,
+      unit_price: 2500,
+      line_total: 7500,
+    });
+    expect(qty.body.data.subtotal).toBe(7500);
+    expect(qty.body.data.total).toBe(
+      7500 - before.body.data.discount + before.body.data.shipping,
+    );
+    expect(qty.body.data.payment.amount).toBe(before.body.data.payment.amount);
+    expect(await stockOf(db, placed.variant.id)).toBe(2);
+
+    const swapped = await put(placed.number, {
+      ...EDIT,
+      items: [{ id: line.id, variant_id: other!.id, quantity: 1 }],
+    });
+    expect(swapped.status).toBe(200);
+    expect(swapped.body.data.items[0]).toMatchObject({
+      id: line.id,
+      variant_id: other!.id,
+      quantity: 1,
+      unit_price: 3000,
+      line_total: 3000,
+    });
+    expect(await stockOf(db, placed.variant.id)).toBe(5);
+    expect(await stockOf(db, other!.id)).toBe(3);
+
+    const added = await put(placed.number, {
+      ...EDIT,
+      items: [
+        { id: line.id, variant_id: other!.id, quantity: 1 },
+        { variant_id: placed.variant.id, quantity: 2 },
+      ],
+    });
+    expect(added.status).toBe(200);
+    expect(added.body.data.items).toHaveLength(2);
+    expect(added.body.data.subtotal).toBe(3000 + 5000);
+    expect(await stockOf(db, placed.variant.id)).toBe(3);
+    expect(await stockOf(db, other!.id)).toBe(3);
+
+    const mine = await http()
+      .get(`/api/v1/orders/${placed.number}`)
+      .set("Cookie", cookieFor(cfg, shopper));
+    expect(mine.body.data.items).toHaveLength(2);
+    expect(mine.body.data.subtotal).toBe(8000);
+  });
+
+  it("refuses item changes that the order or the stock cannot take", async () => {
+    const pending = await placeOrder(ctx, shopper.id, { paid: false });
+    const pendingOrder = await http()
+      .get(`/api/v1/admin/orders/${pending.number}`)
+      .set("Cookie", admin);
+    const pendingEdit = await put(pending.number, {
+      ...EDIT,
+      items: [
+        {
+          id: pendingOrder.body.data.items[0].id,
+          variant_id: pending.variant.id,
+          quantity: 2,
+        },
+      ],
+    });
+    expect(pendingEdit.status).toBe(409);
+
+    const shipped = await placeOrder(ctx, shopper.id);
+    await post(`${shipped.number}/ship`, {});
+    const shippedOrder = await http()
+      .get(`/api/v1/admin/orders/${shipped.number}`)
+      .set("Cookie", admin);
+    expect(
+      (
+        await put(shipped.number, {
+          ...EDIT,
+          items: [
+            {
+              id: shippedOrder.body.data.items[0].id,
+              variant_id: shipped.variant.id,
+              quantity: 1,
+            },
+          ],
+        })
+      ).status,
+    ).toBe(409);
+
+    const short = await placeOrder(ctx, shopper.id, { quantity: 1, stock: 2 });
+    const shortOrder = await http()
+      .get(`/api/v1/admin/orders/${short.number}`)
+      .set("Cookie", admin);
+    const tooMany = await put(short.number, {
+      ...EDIT,
+      items: [
+        {
+          id: shortOrder.body.data.items[0].id,
+          variant_id: short.variant.id,
+          quantity: 3,
+        },
+      ],
+    });
+    expect(tooMany.status).toBe(409);
+    expect(tooMany.body.message).toMatch(/stock/i);
+    expect(await stockOf(db, short.variant.id)).toBe(1);
   });
 });
 

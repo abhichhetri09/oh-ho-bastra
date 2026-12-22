@@ -130,17 +130,58 @@ export const GarmentBodySchema = z
       .int()
       .min(0)
       .max(10_000)
-      .describe("The count each new blank starts with"),
+      .describe(
+        "The count a new blank starts with when counts does not name it",
+      ),
+    counts: z
+      .array(
+        z.object({
+          values: z
+            .array(z.string().trim().min(1).max(20))
+            .min(1)
+            .max(3)
+            .describe("The option values, in the same order as options"),
+          stock: z.int().min(0).max(10_000),
+        }),
+      )
+      .max(200)
+      .optional()
+      .describe(
+        "Starting stock for a new colour and size. A combination left out uses stock. A blank that already exists keeps its own count.",
+      ),
   })
   .refine((b) => b.options.reduce((n, o) => n * o.values.length, 1) <= 200, {
     path: ["options"],
     message: "At most 200 colour and size combinations",
     params: { code: "OUT_OF_RANGE" },
   })
+  .superRefine((b, ctx) => {
+    if (!b.counts) return;
+    const allowed = new Set(
+      combinations(b.options.map((o) => o.values)).map((c) => c.join("|")),
+    );
+    const seen = new Set<string>();
+    b.counts.forEach((count, i) => {
+      const key = count.values.join("|");
+      if (
+        count.values.length !== b.options.length ||
+        !allowed.has(key) ||
+        seen.has(key)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["counts", i, "values"],
+          message: "Each count must name one colour and size of this garment",
+          params: { code: "INVALID_VALUE" },
+        });
+      }
+      seen.add(key);
+    });
+  })
   .meta({
     id: "GarmentBody",
     description:
-      'A garment and its options: one blank is made per combination, named "Garment, Black, M". A blank of that name already joins the garment and keeps its stock.',
+      'A garment and its options: one blank is made per combination, named "Garment, Black, M". A blank of that name already joins the garment and keeps its stock. counts sets the starting stock of each new combination.',
   });
 export type GarmentBody = z.infer<typeof GarmentBodySchema>;
 

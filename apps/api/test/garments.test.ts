@@ -75,6 +75,44 @@ describe("garments", () => {
     expect(list.body.data).toContainEqual({ garment, blank_count: 6 });
   });
 
+  it("starts each new colour and size with its own count", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    const res = await saveGarment({
+      ...garmentBody(garment, ["Black", "White", "Green"]),
+      options: [
+        { name: "Colour", type: "color", values: ["Black", "White", "Green"] },
+      ],
+      stock: 0,
+      counts: [
+        { values: ["Black"], stock: 5 },
+        { values: ["White"], stock: 3 },
+        { values: ["Green"], stock: 10 },
+      ],
+    });
+    expect(res.status).toBe(201);
+    expect(
+      Object.fromEntries(
+        res.body.data.map((b: { name: string; stock: number }) => [
+          b.name,
+          b.stock,
+        ]),
+      ),
+    ).toEqual({
+      [`${garment}, Black`]: 5,
+      [`${garment}, White`]: 3,
+      [`${garment}, Green`]: 10,
+    });
+  });
+
+  it("refuses a count for a colour and size the garment does not have", async () => {
+    const res = await saveGarment({
+      ...garmentBody("Tee"),
+      counts: [{ values: ["Navy", "M"], stock: 2 }],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].field).toBe("counts.0.values");
+  });
+
   it("refuses more than 200 combinations", async () => {
     const values = (n: number, p: string) =>
       Array.from({ length: n }, (_, i) => `${p}${i}`);

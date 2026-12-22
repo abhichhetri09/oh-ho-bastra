@@ -439,6 +439,94 @@ export async function setOrderTracking(db: Queryable, p: SetOrderTrackingParams)
   return (rows[0] as Order | undefined) ?? null;
 }
 
+// Sets the email and shipping address of an order that is not cancelled
+// or refunded. No row when the order is one of those.
+export const updateOrderDetailsSql = "UPDATE orders\nSET email = $1,\n    shipping_address = $2,\n    updated_at = now()\nWHERE number = $3\n  AND status NOT IN ('cancelled', 'refunded')\nRETURNING id, number, user_id, status, subtotal, shipping, total, currency, email, shipping_address, stripe_session_id, expires_at, paid_at, cancelled_at, created_at, updated_at, shipped_at, delivered_at, refunded_at, tracking_number, discount, coupon_code, credit, refunded_total, refunded_credit, dispute_status, disputed_at";
+
+export interface UpdateOrderDetailsParams {
+  email: string;
+  shipping_address: unknown;
+  number: number;
+}
+
+export async function updateOrderDetails(db: Queryable, p: UpdateOrderDetailsParams): Promise<Order | null> {
+  const { rows } = await db.query(updateOrderDetailsSql, [p["email"], p["shipping_address"], p["number"]]);
+  return (rows[0] as Order | undefined) ?? null;
+}
+
+// The catalog snapshot for variants an admin puts on an order. price is
+// what the variant sells at now.
+export const getOrderVariantsSql = "SELECT\n    pv.id,\n    pv.product_id,\n    p.name AS product_name,\n    p.slug AS product_slug,\n    pv.sku,\n    COALESCE(pv.images[1], p.images[1], '')::text AS image,\n    vp.price,\n    pv.blank_id,\n    EXISTS (SELECT 1 FROM storefront_variants sv WHERE sv.id = pv.id) AS available,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = pv.id\n    ) AS options\nFROM product_variants pv\nJOIN products p ON p.id = pv.product_id\nJOIN variant_prices vp ON vp.id = pv.id\nWHERE pv.id = ANY($1::uuid[])";
+
+export interface GetOrderVariantsRow {
+  id: string;
+  product_id: string;
+  product_name: string;
+  product_slug: string;
+  sku: string | null;
+  image: string;
+  price: number;
+  blank_id: string | null;
+  available: boolean;
+  options: unknown;
+}
+
+export async function getOrderVariants(db: Queryable, ids: string[]): Promise<GetOrderVariantsRow[]> {
+  const { rows } = await db.query(getOrderVariantsSql, [ids]);
+  return rows as GetOrderVariantsRow[];
+}
+
+// Rewrites a line after an admin changes its variant or quantity.
+export const updateOrderItemSql = "UPDATE order_items\nSET variant_id = $1,\n    product_id = $2,\n    product_name = $3,\n    product_slug = $4,\n    sku = $5,\n    options = $6,\n    image = $7,\n    unit_price = $8,\n    quantity = $9,\n    line_total = $10,\n    stock_shortfall = 0\nWHERE id = $11 AND order_id = $12";
+
+export interface UpdateOrderItemParams {
+  variant_id: string | null;
+  product_id: string | null;
+  product_name: string;
+  product_slug: string;
+  sku: string | null;
+  options: unknown;
+  image: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  id: string;
+  order_id: string;
+}
+
+export async function updateOrderItem(db: Queryable, p: UpdateOrderItemParams): Promise<void> {
+  await db.query(updateOrderItemSql, [p["variant_id"], p["product_id"], p["product_name"], p["product_slug"], p["sku"], p["options"], p["image"], p["unit_price"], p["quantity"], p["line_total"], p["id"], p["order_id"]]);
+}
+
+// Drops the lines an admin removed. keep is the ids that stay.
+export const deleteOrderItemsExceptSql = "DELETE FROM order_items\nWHERE order_id = $1\n  AND NOT (id = ANY($2::uuid[]))";
+
+export interface DeleteOrderItemsExceptParams {
+  order_id: string;
+  keep: string[];
+}
+
+export async function deleteOrderItemsExcept(db: Queryable, p: DeleteOrderItemsExceptParams): Promise<void> {
+  await db.query(deleteOrderItemsExceptSql, [p["order_id"], p["keep"]]);
+}
+
+// Saves an admin's contact details and, when items changed, the new totals.
+// Shipping, discount and credit stay as the order was charged.
+export const updateOrderAfterEditSql = "UPDATE orders\nSET email = $1,\n    shipping_address = $2,\n    subtotal = $3,\n    total = $4,\n    updated_at = now()\nWHERE id = $5\nRETURNING id, number, user_id, status, subtotal, shipping, total, currency, email, shipping_address, stripe_session_id, expires_at, paid_at, cancelled_at, created_at, updated_at, shipped_at, delivered_at, refunded_at, tracking_number, discount, coupon_code, credit, refunded_total, refunded_credit, dispute_status, disputed_at";
+
+export interface UpdateOrderAfterEditParams {
+  email: string;
+  shipping_address: unknown;
+  subtotal: number;
+  total: number;
+  id: string;
+}
+
+export async function updateOrderAfterEdit(db: Queryable, p: UpdateOrderAfterEditParams): Promise<Order | null> {
+  const { rows } = await db.query(updateOrderAfterEditSql, [p["email"], p["shipping_address"], p["subtotal"], p["total"], p["id"]]);
+  return (rows[0] as Order | undefined) ?? null;
+}
+
 // A partly refunded order keeps that status; shipped_at says it shipped.
 export const shipOrderSql = "UPDATE orders SET status = CASE WHEN status = 'partially_refunded' THEN status ELSE 'shipped' END, shipped_at = now(), tracking_number = $1\nWHERE id = $2 RETURNING id, number, user_id, status, subtotal, shipping, total, currency, email, shipping_address, stripe_session_id, expires_at, paid_at, cancelled_at, created_at, updated_at, shipped_at, delivered_at, refunded_at, tracking_number, discount, coupon_code, credit, refunded_total, refunded_credit, dispute_status, disputed_at";
 
