@@ -21,8 +21,8 @@ import {
   setOrderDispute,
   setOrderRefunds,
   setRefundStatus,
+  type GetOrderItemsRow,
   type Order,
-  type OrderItem,
   type OrderRefund,
 } from "../db/gen";
 import { withTx } from "../db/pool";
@@ -111,7 +111,7 @@ const refuse = (message: string) => new Refusal(409, "INVALID_REFUND", message);
  * file), by line id.
  */
 export function allocateDiscount(
-  lines: Pick<OrderItem, "id" | "line_total">[],
+  lines: Pick<GetOrderItemsRow, "id" | "line_total">[],
   discount: number,
 ): Map<string, number> {
   const out = new Map(lines.map((l) => [l.id, 0]));
@@ -164,7 +164,7 @@ export function splitRefund(p: {
 
 /** An order's refunds so far. */
 export interface RefundState {
-  items: OrderItem[];
+  items: GetOrderItemsRow[];
   refunds: OrderRefund[];
   /** Units refunded per line (counted refunds). */
   refundedQty: Map<string, number>;
@@ -222,7 +222,7 @@ export async function loadRefundState(
 /** A refund worked out, before anything is done. */
 export interface RefundPlan {
   lines: {
-    item: OrderItem;
+    item: GetOrderItemsRow;
     quantity: number;
     amount: number;
     /** Units to return to stock. */
@@ -251,7 +251,7 @@ export function planRefund(
     req.shipping === undefined &&
     (req.extra ?? 0) === 0;
   const byId = new Map(state.items.map((i) => [i.id, i]));
-  const unitsLeft = (i: OrderItem) =>
+  const unitsLeft = (i: GetOrderItemsRow) =>
     i.quantity - (state.refundedQty.get(i.id) ?? 0);
 
   const wanted: RefundLineRequest[] = full

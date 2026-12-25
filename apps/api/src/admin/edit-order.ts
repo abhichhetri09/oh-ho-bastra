@@ -17,8 +17,8 @@ import {
   updateOrderDetails,
   updateOrderItem,
   variantBlankCosts,
+  type GetOrderItemsRow,
   type Order,
-  type OrderItem,
 } from "../db/gen";
 import { withTx, type Pool } from "../db/pool";
 import type { Queryable } from "../db/queryable";
@@ -109,7 +109,7 @@ interface SavedLine {
 async function rewriteItems(
   tx: Queryable,
   orderId: string,
-  current: OrderItem[],
+  current: GetOrderItemsRow[],
   wanted: OrderEditItem[],
 ): Promise<SavedLine[]> {
   const byId = new Map(current.map((item) => [item.id, item]));

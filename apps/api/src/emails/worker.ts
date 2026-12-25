@@ -8,8 +8,8 @@ import {
   markEmailSent,
   retryEmail,
   type EmailOutbox,
+  type GetOrderItemsRow,
   type Order,
-  type OrderItem,
 } from "../db/gen";
 import type { Queryable } from "../db/queryable";
 import { log } from "../log";
@@ -198,7 +198,7 @@ export class EmailWorker {
    */
   private async refundOf(
     order: Order,
-    items: OrderItem[],
+    items: GetOrderItemsRow[],
     refundId: string,
   ): Promise<EmailRefund> {
     const refunds = await listOrderRefunds(this.db, order.id);
