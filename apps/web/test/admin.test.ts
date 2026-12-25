@@ -141,6 +141,7 @@ const node = (
   slug: name.toLowerCase(),
   parent_id,
   depth,
+  show_in_nav: true,
   created_at: "2026-10-10T00:00:00Z",
   updated_at: "2026-10-10T00:00:00Z",
 });

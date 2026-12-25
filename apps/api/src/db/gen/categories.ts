@@ -3,7 +3,7 @@
 import type { Queryable } from "../queryable";
 import type { Category } from "./models";
 
-export const createCategorySql = "INSERT INTO categories (name, slug)\nVALUES ($1, $2)\nRETURNING id, name, slug, parent_id, created_at, updated_at";
+export const createCategorySql = "INSERT INTO categories (name, slug)\nVALUES ($1, $2)\nRETURNING id, name, slug, parent_id, created_at, updated_at, show_in_nav";
 
 export interface CreateCategoryParams {
   name: string;
@@ -15,7 +15,7 @@ export async function createCategory(db: Queryable, p: CreateCategoryParams): Pr
   return (rows[0] as Category | undefined) ?? null;
 }
 
-export const createSubCategorySql = "INSERT INTO categories (name, slug, parent_id)\nVALUES ($1, $2, $3)\nRETURNING id, name, slug, parent_id, created_at, updated_at";
+export const createSubCategorySql = "INSERT INTO categories (name, slug, parent_id)\nVALUES ($1, $2, $3)\nRETURNING id, name, slug, parent_id, created_at, updated_at, show_in_nav";
 
 export interface CreateSubCategoryParams {
   name: string;
@@ -28,35 +28,35 @@ export async function createSubCategory(db: Queryable, p: CreateSubCategoryParam
   return (rows[0] as Category | undefined) ?? null;
 }
 
-export const getAllCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at FROM categories ORDER BY created_at DESC";
+export const getAllCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at, show_in_nav FROM categories ORDER BY created_at DESC";
 
 export async function getAllCategories(db: Queryable): Promise<Category[]> {
   const { rows } = await db.query(getAllCategoriesSql, []);
   return rows as Category[];
 }
 
-export const getCategoryByIDSql = "SELECT id, name, slug, parent_id, created_at, updated_at FROM categories WHERE id = $1";
+export const getCategoryByIDSql = "SELECT id, name, slug, parent_id, created_at, updated_at, show_in_nav FROM categories WHERE id = $1";
 
 export async function getCategoryByID(db: Queryable, id: string): Promise<Category | null> {
   const { rows } = await db.query(getCategoryByIDSql, [id]);
   return (rows[0] as Category | undefined) ?? null;
 }
 
-export const getCategoryBySlugSql = "SELECT id, name, slug, parent_id, created_at, updated_at FROM categories WHERE slug = $1";
+export const getCategoryBySlugSql = "SELECT id, name, slug, parent_id, created_at, updated_at, show_in_nav FROM categories WHERE slug = $1";
 
 export async function getCategoryBySlug(db: Queryable, slug: string): Promise<Category | null> {
   const { rows } = await db.query(getCategoryBySlugSql, [slug]);
   return (rows[0] as Category | undefined) ?? null;
 }
 
-export const getRootCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at FROM categories WHERE parent_id IS NULL ORDER BY name";
+export const getRootCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at, show_in_nav FROM categories WHERE parent_id IS NULL ORDER BY name";
 
 export async function getRootCategories(db: Queryable): Promise<Category[]> {
   const { rows } = await db.query(getRootCategoriesSql, []);
   return rows as Category[];
 }
 
-export const getChildCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at FROM categories WHERE parent_id = $1 ORDER BY name";
+export const getChildCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at, show_in_nav FROM categories WHERE parent_id = $1 ORDER BY name";
 
 export async function getChildCategories(db: Queryable, parent_id: string | null): Promise<Category[]> {
   const { rows } = await db.query(getChildCategoriesSql, [parent_id]);
@@ -66,13 +66,14 @@ export async function getChildCategories(db: Queryable, parent_id: string | null
 // Every category with its depth (0 = root), parents before children.
 // The categories_no_cycle trigger prevents cycles; the depth bound makes
 // the recursion stop even if one slipped in.
-export const getCategoryTreeSql = "WITH RECURSIVE category_tree AS (\n  SELECT id, name, slug, parent_id, created_at, updated_at, 0 AS depth\n  FROM categories\n  WHERE parent_id IS NULL\n\n  UNION\n\n  SELECT c.id, c.name, c.slug, c.parent_id, c.created_at, c.updated_at, ct.depth + 1\n  FROM categories c\n  JOIN category_tree ct ON c.parent_id = ct.id\n  WHERE ct.depth < 32\n)\nSELECT id, name, slug, parent_id, created_at, updated_at, depth::int AS depth\nFROM category_tree\nORDER BY depth, name";
+export const getCategoryTreeSql = "WITH RECURSIVE category_tree AS (\n  SELECT id, name, slug, parent_id, show_in_nav, created_at, updated_at, 0 AS depth\n  FROM categories\n  WHERE parent_id IS NULL\n\n  UNION\n\n  SELECT c.id, c.name, c.slug, c.parent_id, c.show_in_nav, c.created_at, c.updated_at, ct.depth + 1\n  FROM categories c\n  JOIN category_tree ct ON c.parent_id = ct.id\n  WHERE ct.depth < 32\n)\nSELECT id, name, slug, parent_id, show_in_nav, created_at, updated_at, depth::int AS depth\nFROM category_tree\nORDER BY depth, name";
 
 export interface GetCategoryTreeRow {
   id: string;
   name: string;
   slug: string;
   parent_id: string | null;
+  show_in_nav: boolean;
   created_at: Date;
   updated_at: Date;
   depth: number;
@@ -103,18 +104,29 @@ export async function getCategoryAncestors(db: Queryable, id: string): Promise<G
 // migration 000004) before the row lock: the trigger alone would take it after
 // the row is locked, and two concurrent moves (A under B, B under A) deadlock.
 // The UPDATE can't produce its row without reading tree_lock first.
-export const updateCategorySql = "WITH tree_lock AS (\n    SELECT pg_advisory_xact_lock(hashtext('categories_tree'))\n)\nUPDATE categories\nSET name = $1, slug = $2, parent_id = $3\nFROM tree_lock\nWHERE id = $4\nRETURNING categories.id, categories.name, categories.slug, categories.parent_id, categories.created_at, categories.updated_at";
+export const updateCategorySql = "WITH tree_lock AS (\n    SELECT pg_advisory_xact_lock(hashtext('categories_tree'))\n)\nUPDATE categories\nSET name = $1, slug = $2, parent_id = $3,\n    show_in_nav = COALESCE($5, categories.show_in_nav)\nFROM tree_lock\nWHERE id = $4\nRETURNING categories.id, categories.name, categories.slug, categories.parent_id, categories.show_in_nav, categories.created_at, categories.updated_at";
 
 export interface UpdateCategoryParams {
   name: string;
   slug: string;
   parent_id: string | null;
   id: string;
+  show_in_nav: boolean | null;
 }
 
-export async function updateCategory(db: Queryable, p: UpdateCategoryParams): Promise<Category | null> {
-  const { rows } = await db.query(updateCategorySql, [p["name"], p["slug"], p["parent_id"], p["id"]]);
-  return (rows[0] as Category | undefined) ?? null;
+export interface UpdateCategoryRow {
+  id: string;
+  name: string;
+  slug: string;
+  parent_id: string | null;
+  show_in_nav: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export async function updateCategory(db: Queryable, p: UpdateCategoryParams): Promise<UpdateCategoryRow | null> {
+  const { rows } = await db.query(updateCategorySql, [p["name"], p["slug"], p["parent_id"], p["id"], p["show_in_nav"]]);
+  return (rows[0] as UpdateCategoryRow | undefined) ?? null;
 }
 
 export const deleteCategorySql = "DELETE FROM categories WHERE id = $1";
@@ -136,7 +148,7 @@ export async function categorySlugExists(db: Queryable, slug: string): Promise<C
   return (rows[0] as CategorySlugExistsRow | undefined) ?? null;
 }
 
-export const getPaginatedCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at FROM categories ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2";
+export const getPaginatedCategoriesSql = "SELECT id, name, slug, parent_id, created_at, updated_at, show_in_nav FROM categories ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2";
 
 export interface GetPaginatedCategoriesParams {
   limit: number;

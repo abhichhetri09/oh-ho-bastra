@@ -79,9 +79,10 @@ const productCount = cache(async (slug: string): Promise<number> => {
 });
 
 /**
- * The direct children of the category with slug that have products, so
- * shoppers are never sent to an empty page from the menu or the chips.
- * `keep` stays even when empty (the page the shopper is on).
+ * The direct children of the category with slug that have products and
+ * are shown in the menu, so shoppers are never sent to an empty or
+ * hidden page from the menu or the chips. `keep` stays even when empty
+ * or hidden (the page the shopper is on).
  */
 export async function stockedChildren(
   categories: Awaited<ReturnType<typeof getCategories>>,
@@ -90,7 +91,9 @@ export async function stockedChildren(
 ) {
   const children = childCategories(categories, slug);
   const counts = await Promise.all(children.map((c) => productCount(c.slug)));
-  return children.filter((c, i) => counts[i]! > 0 || c.slug === keep);
+  return children.filter(
+    (c, i) => c.slug === keep || (c.show_in_nav && counts[i]! > 0),
+  );
 }
 
 /** A root category with its children, product count and a cover photo. */
@@ -104,16 +107,18 @@ export type Collection = {
 };
 
 /**
- * Root categories that have products (a category with none, or whose
- * products are all hidden, stays out of the menu), largest first, each
- * with its stocked subcategories and its newest product's photo as a
- * cover. Shared by the header menu and the landing page.
+ * Root categories that have products and are shown in the menu (a
+ * category with none, whose products are all hidden, or that the admin
+ * hid, stays out), largest first, each with its stocked subcategories
+ * and its newest product's photo as a cover. Shared by the header menu
+ * and the landing page.
  */
 export const getCollections = cache(async (): Promise<Collection[]> => {
   const categories = await getCategories();
   const tree = buildCategoryTree(categories);
   const collections = await Promise.all(
     tree.map(async (root): Promise<Collection | null> => {
+      if (!root.show_in_nav) return null;
       const listing = await getListing(root.slug, DEFAULT_FILTERS);
       if (!listing || listing.meta.total === 0) return null;
       const product = listing.data.products[0];

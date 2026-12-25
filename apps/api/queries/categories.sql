@@ -28,18 +28,18 @@ SELECT * FROM categories WHERE parent_id = $1 ORDER BY name;
 -- The categories_no_cycle trigger prevents cycles; the depth bound makes
 -- the recursion stop even if one slipped in.
 WITH RECURSIVE category_tree AS (
-  SELECT id, name, slug, parent_id, created_at, updated_at, 0 AS depth
+  SELECT id, name, slug, parent_id, show_in_nav, created_at, updated_at, 0 AS depth
   FROM categories
   WHERE parent_id IS NULL
 
   UNION
 
-  SELECT c.id, c.name, c.slug, c.parent_id, c.created_at, c.updated_at, ct.depth + 1
+  SELECT c.id, c.name, c.slug, c.parent_id, c.show_in_nav, c.created_at, c.updated_at, ct.depth + 1
   FROM categories c
   JOIN category_tree ct ON c.parent_id = ct.id
   WHERE ct.depth < 32
 )
-SELECT id, name, slug, parent_id, created_at, updated_at, depth::int AS depth
+SELECT id, name, slug, parent_id, show_in_nav, created_at, updated_at, depth::int AS depth
 FROM category_tree
 ORDER BY depth, name;
 
@@ -79,10 +79,11 @@ WITH tree_lock AS (
     SELECT pg_advisory_xact_lock(hashtext('categories_tree'))
 )
 UPDATE categories
-SET name = $1, slug = $2, parent_id = $3
+SET name = $1, slug = $2, parent_id = $3,
+    show_in_nav = COALESCE(sqlc.narg(show_in_nav), categories.show_in_nav)
 FROM tree_lock
 WHERE id = $4
-RETURNING categories.id, categories.name, categories.slug, categories.parent_id, categories.created_at, categories.updated_at;
+RETURNING categories.id, categories.name, categories.slug, categories.parent_id, categories.show_in_nav, categories.created_at, categories.updated_at;
 
 -- name: DeleteCategory :execresult
 DELETE FROM categories WHERE id = $1;

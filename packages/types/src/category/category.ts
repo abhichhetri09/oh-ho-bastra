@@ -12,6 +12,9 @@ export const CategorySchema = z
     name: z.string(),
     slug: z.string(),
     parent_id: Uuid.nullable().describe("null for a root category"),
+    show_in_nav: z
+      .boolean()
+      .describe("False hides it from the shop menu. Its page still opens."),
     created_at: Timestamp,
     updated_at: Timestamp,
   })
@@ -25,6 +28,12 @@ export const CategoryBodySchema = z
     parent_id: Uuid.optional().describe(
       "Makes it a subcategory; omit for a root category (an update moves it).",
     ),
+    show_in_nav: z
+      .boolean()
+      .optional()
+      .describe(
+        "Show it in the shop menu. Omit on an update to leave the current choice.",
+      ),
   })
   .meta({
     id: "CategoryBody",

@@ -122,8 +122,9 @@ Add colours and sizes here before you create a garment.
 1. Choose **Add category** for a top-level group, such as Tees.
 2. Use **Add subcategory** for a group inside it, such as Short sleeve.
 3. Rename, move, or delete from the row actions.
+4. Choose **Hide** to take a category out of the shop menu, or **Show** to put it back. A hidden category keeps its products, and its page still opens from a direct link.
 
-A category shows to shoppers once it has a visible product, or a subcategory that does. Every product needs a category.
+A category shows in the menu once it has a visible product, or a subcategory that does, and it is not hidden. Every product needs a category.
 
 ## Blanks and stock
 

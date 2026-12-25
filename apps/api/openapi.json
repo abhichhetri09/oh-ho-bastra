@@ -448,6 +448,10 @@
             "format": "uuid",
             "description": "null for a root category"
           },
+          "show_in_nav": {
+            "type": "boolean",
+            "description": "False hides it from the shop menu. Its page still opens."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -462,6 +466,7 @@
           "name",
           "slug",
           "parent_id",
+          "show_in_nav",
           "created_at",
           "updated_at"
         ]
@@ -532,6 +537,10 @@
             "type": "string",
             "format": "uuid",
             "description": "Makes it a subcategory; omit for a root category (an update moves it)."
+          },
+          "show_in_nav": {
+            "type": "boolean",
+            "description": "Show it in the shop menu. Omit on an update to leave the current choice."
           }
         },
         "required": [
@@ -586,6 +595,10 @@
             "format": "uuid",
             "description": "null for a root category"
           },
+          "show_in_nav": {
+            "type": "boolean",
+            "description": "False hides it from the shop menu. Its page still opens."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -605,6 +618,7 @@
           "name",
           "slug",
           "parent_id",
+          "show_in_nav",
           "created_at",
           "updated_at",
           "depth"

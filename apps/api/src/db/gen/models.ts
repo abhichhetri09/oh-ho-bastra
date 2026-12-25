@@ -33,6 +33,7 @@ export interface Category {
   parent_id: string | null;
   created_at: Date;
   updated_at: Date;
+  show_in_nav: boolean;
 }
 
 export interface Product {

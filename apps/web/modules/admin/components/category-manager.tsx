@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   DotsThreeIcon,
+  EyeIcon,
+  EyeSlashIcon,
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
@@ -55,7 +57,7 @@ export type Editing =
   | { mode: "create"; parentId: string | null }
   | { mode: "edit"; category: CategoryNode };
 
-/** The category tree: add (at the top or under a category), rename, move, delete. */
+/** The category tree: add, rename, move, show or hide in the shop menu, delete. */
 export function CategoryManager() {
   const tree = useCategoryTree();
   const nodes = useMemo(() => tree.data ?? [], [tree.data]);
@@ -73,6 +75,25 @@ export function CategoryManager() {
     success: (_, c) => `${c.name} was deleted`,
     failure: "Couldn't delete the category.",
     onSuccess: () => setDeleting(null),
+  });
+
+  const visibility = useAdminMutation({
+    mutationFn: async (category: CategoryNode) => {
+      await adminUpdateCategory({
+        path: { id: category.id },
+        body: {
+          name: category.name,
+          ...(category.parent_id ? { parent_id: category.parent_id } : {}),
+          show_in_nav: !category.show_in_nav,
+        },
+        throwOnError: true,
+      });
+    },
+    success: (_, c) =>
+      c.show_in_nav
+        ? `${c.name} is hidden from the shop menu`
+        : `${c.name} is in the shop menu`,
+    failure: "Couldn't change whether the category shows in the menu.",
   });
 
   const childCount = (id: string) =>
@@ -137,8 +158,8 @@ export function CategoryManager() {
                     <p
                       className={
                         category.depth === 0
-                          ? "truncate font-serif text-xl leading-tight"
-                          : "truncate text-[0.8125rem]"
+                          ? `truncate font-serif text-xl leading-tight ${category.show_in_nav ? "" : "text-muted-foreground"}`
+                          : `truncate text-[0.8125rem] ${category.show_in_nav ? "" : "text-muted-foreground"}`
                       }
                     >
                       {category.name}
@@ -153,11 +174,26 @@ export function CategoryManager() {
                       <MenuReach
                         slug={category.slug}
                         root={category.depth === 0}
+                        showInNav={category.show_in_nav}
                       />
                     </p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={visibility.isPending}
+                    aria-pressed={!category.show_in_nav}
+                    onClick={() => visibility.mutate(category)}
+                  >
+                    {category.show_in_nav ? (
+                      <EyeSlashIcon data-icon="inline-start" />
+                    ) : (
+                      <EyeIcon data-icon="inline-start" />
+                    )}
+                    {category.show_in_nav ? "Hide" : "Show"}
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -331,7 +367,10 @@ function CategoryForm({
           throwOnError: true,
         });
       } else {
-        const { data } = await adminCreateCategory({ body, throwOnError: true });
+        const { data } = await adminCreateCategory({
+          body,
+          throwOnError: true,
+        });
         onCreated?.(data.data.id);
       }
     },
@@ -471,7 +510,15 @@ function CategoryForm({
  * and whether that puts it in the shop's menu: a category with none is
  * left out, so shoppers never land on an empty page.
  */
-function MenuReach({ slug, root }: { slug: string; root: boolean }) {
+function MenuReach({
+  slug,
+  root,
+  showInNav,
+}: {
+  slug: string;
+  root: boolean;
+  showInNav: boolean;
+}) {
   const count = useQuery({
     queryKey: ["admin", "category-reach", slug],
     queryFn: async () => {
@@ -484,7 +531,8 @@ function MenuReach({ slug, root }: { slug: string; root: boolean }) {
     staleTime: 30_000,
   });
   if (count.data === undefined) return null;
-  const shown = count.data > 0;
+  const stocked = count.data > 0;
+  const shown = showInNav && stocked;
   return (
     <span
       className={
@@ -493,17 +541,21 @@ function MenuReach({ slug, root }: { slug: string; root: boolean }) {
           : "rounded-full bg-muted px-2 py-0.5 font-sans"
       }
       title={
-        shown
-          ? undefined
-          : "Add a visible product to it (or a subcategory) to show it to shoppers"
+        !showInNav
+          ? "Hidden from the shop menu. The category page still opens from a direct link."
+          : stocked
+            ? undefined
+            : "Add a visible product to it (or a subcategory) to show it to shoppers"
       }
     >
       {count.data} {count.data === 1 ? "product" : "products"} ·{" "}
-      {shown
-        ? root
-          ? "in the shop menu"
-          : "in its menu"
-        : "not in the menu yet"}
+      {!showInNav
+        ? "hidden from the menu"
+        : shown
+          ? root
+            ? "in the shop menu"
+            : "in its menu"
+          : "not in the menu yet"}
     </span>
   );
 }

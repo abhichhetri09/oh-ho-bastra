@@ -113,6 +113,10 @@ export type Category = {
      * null for a root category
      */
     parent_id: string | null;
+    /**
+     * False hides it from the shop menu. Its page still opens.
+     */
+    show_in_nav: boolean;
     created_at: string;
     updated_at: string;
 };
@@ -140,6 +144,10 @@ export type CategoryBody = {
      * Makes it a subcategory; omit for a root category (an update moves it).
      */
     parent_id?: string;
+    /**
+     * Show it in the shop menu. Omit on an update to leave the current choice.
+     */
+    show_in_nav?: boolean;
 };
 
 export type CategoryTreeResponse = {
@@ -162,6 +170,10 @@ export type CategoryNode = {
      * null for a root category
      */
     parent_id: string | null;
+    /**
+     * False hides it from the shop menu. Its page still opens.
+     */
+    show_in_nav: boolean;
     created_at: string;
     updated_at: string;
     /**

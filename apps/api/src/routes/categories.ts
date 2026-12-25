@@ -148,6 +148,7 @@ export function categoryRoutes(api: Group, deps: Deps) {
         name: body.name,
         slug,
         parent_id: parentId,
+        show_in_nav: body.show_in_nav ?? null,
         id: categoryId,
       });
       if (!updated) {

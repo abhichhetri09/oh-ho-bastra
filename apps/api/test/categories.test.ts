@@ -37,6 +37,7 @@ describe("POST /admin/categories", () => {
     expect(res.body.data).toMatchObject({
       slug: "long-sleeve",
       parent_id: parent!.id,
+      show_in_nav: true,
     });
   });
 
@@ -314,6 +315,42 @@ describe("GET /admin/categories", () => {
       expect(res.status).toBe(400);
       expect(res.body.code).toBe("INVALID_PAGE_PARAMETER");
     }
+  });
+});
+
+describe("PUT /admin/categories/:id menu visibility", () => {
+  it("hides a category from the menu and leaves a rename from changing that", async () => {
+    const tees = await root("Tees");
+    const hidden = await http()
+      .put(`/api/v1/admin/categories/${tees!.id}`)
+      .set("Cookie", admin)
+      .send({ name: "Tees", show_in_nav: false });
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.data.show_in_nav).toBe(false);
+
+    const renamed = await http()
+      .put(`/api/v1/admin/categories/${tees!.id}`)
+      .set("Cookie", admin)
+      .send({ name: "T-shirts" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.data).toMatchObject({
+      name: "T-shirts",
+      show_in_nav: false,
+    });
+
+    const tree = await http().get("/api/v1/categories");
+    expect(tree.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: tees!.id, show_in_nav: false }),
+      ]),
+    );
+
+    const shown = await http()
+      .put(`/api/v1/admin/categories/${tees!.id}`)
+      .set("Cookie", admin)
+      .send({ name: "T-shirts", show_in_nav: true });
+    expect(shown.status).toBe(200);
+    expect(shown.body.data.show_in_nav).toBe(true);
   });
 });
 
