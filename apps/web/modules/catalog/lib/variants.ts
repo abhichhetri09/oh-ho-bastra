@@ -1,7 +1,12 @@
 import type { OptionType, StorefrontVariant } from "@repo/types";
 import { compareOptionValues } from "./option-order";
 
-export type OptionGroup = { name: string; type: OptionType; values: string[] };
+export type OptionGroup = {
+  name: string;
+  type: OptionType;
+  values: string[];
+  hexes: Record<string, string>;
+};
 
 /**
  * Each option with its distinct values in shopper order (XS before S).
@@ -10,10 +15,11 @@ export type OptionGroup = { name: string; type: OptionType; values: string[] };
 export function optionGroups(variants: StorefrontVariant[]): OptionGroup[] {
   const groups = new Map<string, OptionGroup>();
   for (const variant of variants) {
-    for (const { name, value, type } of variant.options) {
-      const group = groups.get(name) ?? { name, type, values: [] };
+    for (const { name, value, type, hex } of variant.options) {
+      const group = groups.get(name) ?? { name, type, values: [], hexes: {} };
       if (type === "color") group.type = "color";
       if (!group.values.includes(value)) group.values.push(value);
+      if (hex) group.hexes[value] = hex;
       groups.set(name, group);
     }
   }

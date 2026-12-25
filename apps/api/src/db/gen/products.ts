@@ -78,12 +78,13 @@ export async function deleteProduct(db: Queryable, id: string): Promise<number> 
 // Admin product table: every product, active or not. Count and list share
 // the filters: a name search (an ILIKE pattern the handler escapes), the
 // active flag and a category with its subcategories.
-export const countAdminProductsSql = "\nWITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $3::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT COUNT(*)\nFROM products p\nWHERE ($1::text IS NULL OR p.name ILIKE $1::text)\nAND ($2::bool IS NULL OR p.is_active = $2::bool)\nAND ($3::text IS NULL OR p.category_id IN (SELECT id FROM subtree))";
+export const countAdminProductsSql = "\nWITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $3::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT COUNT(*)\nFROM products p\nWHERE ($1::text IS NULL OR p.name ILIKE $1::text)\nAND ($2::bool IS NULL OR p.is_active = $2::bool)\nAND ($3::text IS NULL OR p.category_id IN (SELECT id FROM subtree))\nAND (\n    $4::text IS NULL\n    OR (\n        $4::text = 'unlinked'\n        AND (\n            NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id)\n            OR EXISTS (\n                SELECT 1 FROM product_variants v\n                WHERE v.product_id = p.id AND v.blank_id IS NULL\n            )\n        )\n    )\n    OR (\n        $4::text = 'low'\n        AND EXISTS (\n            SELECT 1 FROM product_variants v\n            JOIN blanks b ON b.id = v.blank_id\n            WHERE v.product_id = p.id AND b.stock < 4\n        )\n    )\n)";
 
 export interface CountAdminProductsParams {
   name_pattern: string | null;
   active: boolean | null;
   category_slug: string | null;
+  blank_filter: string | null;
 }
 
 export interface CountAdminProductsRow {
@@ -91,17 +92,18 @@ export interface CountAdminProductsRow {
 }
 
 export async function countAdminProducts(db: Queryable, p: CountAdminProductsParams): Promise<CountAdminProductsRow | null> {
-  const { rows } = await db.query(countAdminProductsSql, [p["name_pattern"], p["active"], p["category_slug"]]);
+  const { rows } = await db.query(countAdminProductsSql, [p["name_pattern"], p["active"], p["category_slug"], p["blank_filter"]]);
   return (rows[0] as CountAdminProductsRow | undefined) ?? null;
 }
 
 // Sorted by sort (name, price, stock, updated or created) and dir.
-export const adminProductsListSql = "WITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $3::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT\n    p.id, p.name, p.slug, p.category_id, p.description, p.features, p.images, p.image_public_ids, p.is_active, p.is_featured, p.created_at, p.updated_at, p.rating_count, p.rating_avg,\n    c.name AS category_name,\n    dv.selling_price AS default_price,\n    COALESCE(vs.total_stock, 0)::int AS total_stock,\n    COALESCE(vs.variant_count, 0)::int AS variant_count\nFROM products p\nLEFT JOIN categories c ON p.category_id = c.id\nLEFT JOIN product_variants dv ON dv.product_id = p.id AND dv.is_default\nLEFT JOIN LATERAL (\n    SELECT SUM(v.stock)::int AS total_stock, COUNT(*)::int AS variant_count\n    FROM product_variants v\n    WHERE v.product_id = p.id\n) vs ON TRUE\nWHERE ($1::text IS NULL OR p.name ILIKE $1::text)\nAND ($2::bool IS NULL OR p.is_active = $2::bool)\nAND ($3::text IS NULL OR p.category_id IN (SELECT id FROM subtree))\nORDER BY\n    CASE WHEN $4::text = 'name' AND $5::text = 'asc' THEN p.name END ASC,\n    CASE WHEN $4::text = 'name' AND $5::text = 'desc' THEN p.name END DESC,\n    CASE WHEN $4::text = 'price' AND $5::text = 'asc' THEN dv.selling_price END ASC NULLS LAST,\n    CASE WHEN $4::text = 'price' AND $5::text = 'desc' THEN dv.selling_price END DESC NULLS LAST,\n    CASE WHEN $4::text = 'stock' AND $5::text = 'asc' THEN COALESCE(vs.total_stock, 0) END ASC,\n    CASE WHEN $4::text = 'stock' AND $5::text = 'desc' THEN COALESCE(vs.total_stock, 0) END DESC,\n    CASE WHEN $4::text = 'updated' AND $5::text = 'asc' THEN p.updated_at END ASC,\n    CASE WHEN $4::text = 'updated' AND $5::text = 'desc' THEN p.updated_at END DESC,\n    CASE WHEN $4::text = 'created' AND $5::text = 'asc' THEN p.created_at END ASC,\n    p.created_at DESC, p.id DESC\nLIMIT $7 OFFSET $6";
+export const adminProductsListSql = "WITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $3::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT\n    p.id, p.name, p.slug, p.category_id, p.description, p.features, p.images, p.image_public_ids, p.is_active, p.is_featured, p.created_at, p.updated_at, p.rating_count, p.rating_avg,\n    c.name AS category_name,\n    dv.selling_price AS default_price,\n    COALESCE(vs.total_stock, 0)::int AS total_stock,\n    COALESCE(vs.variant_count, 0)::int AS variant_count,\n    COALESCE(bl.blank_names, '')::text AS blank_names,\n    bl.blank_stock,\n    (\n        COALESCE(vs.variant_count, 0) = 0\n        OR COALESCE(bl.unlinked, FALSE)\n    )::bool AS unlinked\nFROM products p\nLEFT JOIN categories c ON p.category_id = c.id\nLEFT JOIN product_variants dv ON dv.product_id = p.id AND dv.is_default\nLEFT JOIN LATERAL (\n    SELECT SUM(v.stock)::int AS total_stock, COUNT(*)::int AS variant_count\n    FROM product_variants v\n    WHERE v.product_id = p.id\n) vs ON TRUE\nLEFT JOIN LATERAL (\n    SELECT\n        string_agg(DISTINCT b.name, ', ' ORDER BY b.name) AS blank_names,\n        MIN(b.stock)::int AS blank_stock,\n        BOOL_OR(v.blank_id IS NULL) AS unlinked\n    FROM product_variants v\n    LEFT JOIN blanks b ON b.id = v.blank_id\n    WHERE v.product_id = p.id\n) bl ON TRUE\nWHERE ($1::text IS NULL OR p.name ILIKE $1::text)\nAND ($2::bool IS NULL OR p.is_active = $2::bool)\nAND ($3::text IS NULL OR p.category_id IN (SELECT id FROM subtree))\nAND (\n    $4::text IS NULL\n    OR (\n        $4::text = 'unlinked'\n        AND (\n            COALESCE(vs.variant_count, 0) = 0\n            OR COALESCE(bl.unlinked, FALSE)\n        )\n    )\n    OR (\n        $4::text = 'low'\n        AND EXISTS (\n            SELECT 1 FROM product_variants v\n            JOIN blanks b ON b.id = v.blank_id\n            WHERE v.product_id = p.id AND b.stock < 4\n        )\n    )\n)\nORDER BY\n    CASE WHEN $5::text = 'name' AND $6::text = 'asc' THEN p.name END ASC,\n    CASE WHEN $5::text = 'name' AND $6::text = 'desc' THEN p.name END DESC,\n    CASE WHEN $5::text = 'price' AND $6::text = 'asc' THEN dv.selling_price END ASC NULLS LAST,\n    CASE WHEN $5::text = 'price' AND $6::text = 'desc' THEN dv.selling_price END DESC NULLS LAST,\n    CASE WHEN $5::text = 'stock' AND $6::text = 'asc' THEN COALESCE(vs.total_stock, 0) END ASC,\n    CASE WHEN $5::text = 'stock' AND $6::text = 'desc' THEN COALESCE(vs.total_stock, 0) END DESC,\n    CASE WHEN $5::text = 'updated' AND $6::text = 'asc' THEN p.updated_at END ASC,\n    CASE WHEN $5::text = 'updated' AND $6::text = 'desc' THEN p.updated_at END DESC,\n    CASE WHEN $5::text = 'created' AND $6::text = 'asc' THEN p.created_at END ASC,\n    p.created_at DESC, p.id DESC\nLIMIT $8 OFFSET $7";
 
 export interface AdminProductsListParams {
   name_pattern: string | null;
   active: boolean | null;
   category_slug: string | null;
+  blank_filter: string | null;
   sort: string;
   dir: string;
   page_offset: number;
@@ -127,10 +129,13 @@ export interface AdminProductsListRow {
   default_price: number | null;
   total_stock: number;
   variant_count: number;
+  blank_names: string;
+  blank_stock: number;
+  unlinked: boolean;
 }
 
 export async function adminProductsList(db: Queryable, p: AdminProductsListParams): Promise<AdminProductsListRow[]> {
-  const { rows } = await db.query(adminProductsListSql, [p["name_pattern"], p["active"], p["category_slug"], p["sort"], p["dir"], p["page_offset"], p["page_limit"]]);
+  const { rows } = await db.query(adminProductsListSql, [p["name_pattern"], p["active"], p["category_slug"], p["blank_filter"], p["sort"], p["dir"], p["page_offset"], p["page_limit"]]);
   return rows as AdminProductsListRow[];
 }
 
@@ -182,7 +187,7 @@ export async function countStorefrontProducts(db: Queryable, p: CountStorefrontP
 
 // Option values of the active variants of the products in scope. An option
 // is a colour when any product declares it as one.
-export const getStorefrontFilterOptionsSql = "WITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $1::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT\n    po.name AS option_name,\n    pov.value AS option_value,\n    MIN(po.type)::text AS option_type\nFROM storefront_products sp\nJOIN product_options po ON po.product_id = sp.id\nJOIN product_option_values pov ON pov.option_id = po.id\nJOIN variant_option_values vov ON vov.option_value_id = pov.id\nJOIN product_variants v ON v.id = vov.variant_id AND v.is_active = TRUE\nWHERE ($1::text IS NULL OR sp.category_id IN (SELECT id FROM subtree))\nAND (NOT $2::bool OR sp.is_featured)\nAND (\n    cardinality($3::text[]) = 0\n    OR product_search_document(sp.name, sp.description, sp.features, sp.category_id) @@ search_tsquery($3::text[])\n    OR name_has_terms(sp.name, $3::text[])\n)\nGROUP BY po.name, pov.value\nORDER BY po.name, pov.value";
+export const getStorefrontFilterOptionsSql = "WITH RECURSIVE subtree AS (\n    SELECT root.id FROM categories root WHERE root.slug = $1::text\n    UNION\n    SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id\n)\nSELECT\n    po.name AS option_name,\n    pov.value AS option_value,\n    MIN(po.type)::text AS option_type,\n    (\n        SELECT av.hex\n        FROM attribute_values av\n        JOIN attributes a ON a.id = av.attribute_id\n        WHERE a.type = 'color' AND lower(av.value) = lower(pov.value)\n        ORDER BY a.position\n        LIMIT 1\n    ) AS hex\nFROM storefront_products sp\nJOIN product_options po ON po.product_id = sp.id\nJOIN product_option_values pov ON pov.option_id = po.id\nJOIN variant_option_values vov ON vov.option_value_id = pov.id\nJOIN product_variants v ON v.id = vov.variant_id AND v.is_active = TRUE\nWHERE ($1::text IS NULL OR sp.category_id IN (SELECT id FROM subtree))\nAND (NOT $2::bool OR sp.is_featured)\nAND (\n    cardinality($3::text[]) = 0\n    OR product_search_document(sp.name, sp.description, sp.features, sp.category_id) @@ search_tsquery($3::text[])\n    OR name_has_terms(sp.name, $3::text[])\n)\nGROUP BY po.name, pov.value\nORDER BY po.name, pov.value";
 
 export interface GetStorefrontFilterOptionsParams {
   category_slug: string | null;
@@ -194,6 +199,7 @@ export interface GetStorefrontFilterOptionsRow {
   option_name: string;
   option_value: string;
   option_type: string;
+  hex: string | null;
 }
 
 export async function getStorefrontFilterOptions(db: Queryable, p: GetStorefrontFilterOptionsParams): Promise<GetStorefrontFilterOptionsRow[]> {
@@ -221,7 +227,7 @@ export async function getStorefrontPriceRange(db: Queryable, p: GetStorefrontPri
   return (rows[0] as GetStorefrontPriceRangeRow | undefined) ?? null;
 }
 
-export const getVariantsByProductSlugSql = "SELECT\n    sv.id, sv.product_id, sv.sku, sv.stock, sv.images, sv.selling_price, sv.offer_price, sv.price, sv.offer_expires_at, sv.is_default, sv.created_at,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = sv.id\n    ) AS options,\n    -- variants on one blank share its stock (the page counts the bag's\n    -- lines on it together)\n    (SELECT pv.blank_id FROM product_variants pv WHERE pv.id = sv.id) AS blank_id\nFROM storefront_variants sv\nJOIN products p ON p.id = sv.product_id\nWHERE p.slug = $1\nORDER BY sv.is_default DESC, sv.created_at ASC, sv.id ASC";
+export const getVariantsByProductSlugSql = "SELECT\n    sv.id, sv.product_id, sv.sku, sv.stock, sv.images, sv.selling_price, sv.offer_price, sv.price, sv.offer_expires_at, sv.is_default, sv.created_at,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object(\n                    'name', po.name,\n                    'value', pov.value,\n                    'type', po.type,\n                    'hex', (\n                        SELECT av.hex\n                        FROM attribute_values av\n                        JOIN attributes a ON a.id = av.attribute_id\n                        WHERE po.type = 'color'\n                          AND a.type = 'color'\n                          AND lower(av.value) = lower(pov.value)\n                        ORDER BY a.position\n                        LIMIT 1\n                    )\n                )\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = sv.id\n    ) AS options,\n    -- variants on one blank share its stock (the page counts the bag's\n    -- lines on it together)\n    (SELECT pv.blank_id FROM product_variants pv WHERE pv.id = sv.id) AS blank_id\nFROM storefront_variants sv\nJOIN products p ON p.id = sv.product_id\nWHERE p.slug = $1\nORDER BY sv.is_default DESC, sv.created_at ASC, sv.id ASC";
 
 export interface GetVariantsByProductSlugRow {
   id: string;

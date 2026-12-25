@@ -8,6 +8,7 @@ export const STATS_RANGES: {
   { value: "7d", label: "7 days", days: 7 },
   { value: "30d", label: "30 days", days: 30 },
   { value: "90d", label: "90 days", days: 90 },
+  { value: "all", label: "All time", days: 0 },
 ];
 
 export const DEFAULT_STATS_RANGE: StatsRange = "30d";

@@ -22,20 +22,21 @@ import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
 import { useAdminAttributes } from "../queries";
 
-/** An existing garment to edit: its name, picked values and price. */
+/** An existing garment to edit: its name, picked values and each item. */
 export type GarmentDraft = {
   garment: string;
   // option list name → the values it comes in
   picked: Record<string, string[]>;
-  price: number | null;
   // its blanks' option values, joined with "|", to tell new ones apart
   existing: string[];
+  // each existing colour and size, keyed by those values joined with "|"
+  items: Record<string, { stock: number; unitCost: number | null }>;
 };
 
 /**
  * Makes a garment's blanks in one go, or adds colours and sizes to one:
  * one blank per combination of the values picked. Blanks it already has
- * keep their stock; the price is set on all of them.
+ * keep their stock; each colour and size has its own purchase cost.
  */
 export function GarmentDialog({
   open,
@@ -44,12 +45,12 @@ export function GarmentDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  /** An existing garment, to add colours and sizes and set its price. */
+  /** An existing garment, to add colours and sizes and set each item's price. */
   editing?: GarmentDraft | null;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto p-6 sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto p-6 sm:max-w-3xl">
         {/* Keyed so each opening starts from its garment (or blank). */}
         {open && (
           <GarmentForm
@@ -75,11 +76,16 @@ function GarmentForm({
   const [picked, setPicked] = useState<Record<string, string[]>>(
     editing?.picked ?? {},
   );
-  const [price, setPrice] = useState(
-    editing?.price ? fromCents(editing.price) : "",
-  );
   const [counts, setCounts] = useState<Record<string, string>>({});
+  const [prices, setPrices] = useState<Record<string, string>>(() => {
+    const next: Record<string, string> = {};
+    for (const [key, item] of Object.entries(editing?.items ?? {})) {
+      if (item.unitCost) next[key] = fromCents(item.unitCost);
+    }
+    return next;
+  });
   const [fill, setFill] = useState("");
+  const [priceFill, setPriceFill] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const save = useAdminMutation({
@@ -140,6 +146,22 @@ function GarmentForm({
     setError(null);
   }
 
+  function setPrice(key: string, value: string) {
+    setPrices((p) => ({ ...p, [key]: value.replace(/[^\d.,]/g, "") }));
+    setError(null);
+  }
+
+  function fillPrices() {
+    const next = priceFill.trim();
+    if (next === "") return;
+    setPrices((p) => {
+      const out = { ...p };
+      for (const combo of combos) out[combo.join("|")] = next;
+      return out;
+    });
+    setError(null);
+  }
+
   function toggle(list: string, value: string) {
     setPicked((p) => {
       const now = p[list] ?? [];
@@ -155,18 +177,34 @@ function GarmentForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const starting = fresh.map((values) => {
-      const raw = counts[values.join("|")]?.trim() ?? "";
-      return { values, stock: raw === "" ? 0 : Number(raw) };
+    const starting = combos.map((values) => {
+      const key = values.join("|");
+      const raw = counts[key]?.trim() ?? "";
+      const cents = toCents((prices[key] ?? "").replace(",", "."));
+      return {
+        values,
+        // An existing blank keeps its count; the API ignores this stock.
+        stock: existing.has(key)
+          ? (editing?.items[key]?.stock ?? 0)
+          : raw === ""
+            ? 0
+            : Number(raw),
+        unit_cost: cents ?? NaN,
+      };
     });
     if (starting.some((c) => !Number.isInteger(c.stock) || c.stock > 10_000)) {
       setError("How many you have must be a number from 0 to 10,000.");
       return;
     }
+    if (
+      starting.some((c) => !Number.isInteger(c.unit_cost) || c.unit_cost < 1)
+    ) {
+      setError("Give each colour and size a purchased price, like 10.00.");
+      return;
+    }
     const parsed = GarmentBodySchema.safeParse({
       garment,
       options,
-      price: toCents(price.replace(",", ".")) ?? NaN,
       stock: 0,
       counts: starting,
     });
@@ -179,8 +217,8 @@ function GarmentForm({
             ? issue.message.startsWith("At most")
               ? issue.message
               : "Tick at least one colour or size."
-            : issue?.path[0] === "price"
-              ? "Give a price, like 25.00."
+            : issue?.path.includes("unit_cost")
+              ? "Give each colour and size a purchased price, like 10.00."
               : "How many you have must be a number from 0 to 10,000.",
       );
       return;
@@ -197,12 +235,12 @@ function GarmentForm({
     <form onSubmit={submit} noValidate className="space-y-6">
       <DialogHeader>
         <DialogTitle className="font-serif text-2xl font-normal">
-          {editing ? `Edit ${editing.garment}` : "New garment"}
+          {editing ? `Edit ${editing.garment}` : "New items"}
         </DialogTitle>
         <DialogDescription className="text-sm">
           {editing
-            ? "Tick any new colours or sizes, or change the price. What's already here keeps its stock count."
-            : "The plain piece you print on, like a t-shirt. Tick every colour and size you keep, then set how many of each you have."}
+            ? "Tick any new colours or sizes, and set each item's purchased price. What's already here keeps its stock count. A new price applies to later purchases; spend already recorded stays."
+            : "The plain piece you print on, like a t-shirt. Tick every colour and size you keep, then set each item's purchased price and how many you have."}
         </DialogDescription>
       </DialogHeader>
 
@@ -269,7 +307,7 @@ function GarmentForm({
                       aria-pressed={on}
                       onClick={() => toggle(list.name, v.value)}
                       className={cn(
-                        "inline-flex h-9 items-center gap-2 rounded-control border px-3 text-[0.8125rem] transition-[color,background-color,border-color] duration-150",
+                        "inline-flex h-9 items-center gap-2 rounded-control border px-3 text-sm transition-[color,background-color,border-color] duration-150",
                         on
                           ? "border-foreground bg-foreground text-background"
                           : "border-border bg-background hover:border-foreground/40",
@@ -294,52 +332,68 @@ function GarmentForm({
         })
       )}
 
-      <Labelled
-        label="Selling price (€)"
-        hint="What you charge for one printed. You can change it per product later."
-      >
-        <Input
-          value={price}
-          inputMode="decimal"
-          onChange={(e) => {
-            setPrice(e.target.value.replace(/[^\d.,]/g, ""));
-            setError(null);
-          }}
-          placeholder="25.00"
-          className="h-10"
-        />
-      </Labelled>
-
-      {fresh.length > 0 && (
+      {combos.length > 0 && (
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium">
-            {editing ? "How many of each new one" : "How many of each you have"}
+            Purchased price and stock
           </legend>
           <p className="text-xs text-muted-foreground">
-            Each colour and size can have its own count. Leave a box empty for
-            0.
+            Each colour and size has its own purchased price and count. The
+            price is what one plain piece costs you, not the product&apos;s
+            selling price. Leave a count empty for 0.
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Input
-              value={fill}
-              inputMode="numeric"
+              value={priceFill}
+              inputMode="decimal"
               onChange={(e) =>
-                setFill(e.target.value.replace(/\D/g, "").slice(0, 5))
+                setPriceFill(e.target.value.replace(/[^\d.,]/g, ""))
               }
-              placeholder="Same for all"
-              aria-label="Same count for every new colour and size"
-              className="h-9 sm:max-w-36"
+              placeholder="Same price for all"
+              aria-label="Same purchased price for every colour and size"
+              className="h-9 sm:max-w-40"
             />
-            <Button type="button" variant="outline" size="sm" onClick={fillNew}>
-              Use for all
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={fillPrices}
+            >
+              Use price for all
             </Button>
+            {fresh.length > 0 && (
+              <>
+                <Input
+                  value={fill}
+                  inputMode="numeric"
+                  onChange={(e) =>
+                    setFill(e.target.value.replace(/\D/g, "").slice(0, 5))
+                  }
+                  placeholder="Same count for all"
+                  aria-label="Same count for every new colour and size"
+                  className="h-9 sm:max-w-40"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={fillNew}
+                >
+                  Use count for all
+                </Button>
+              </>
+            )}
           </div>
-          <StockGrid
+          <ItemGrid
             options={options}
-            combos={fresh}
+            combos={combos}
             counts={counts}
+            prices={prices}
+            existing={existing}
+            stocks={editing?.items ?? {}}
             swatches={swatches}
             onCount={setCount}
+            onPrice={setPrice}
           />
         </fieldset>
       )}
@@ -356,7 +410,7 @@ function GarmentForm({
                   are.
                 </>
               ) : (
-                "Nothing new to add: only the price will change."
+                "Nothing new to add: only each item's purchased price will change."
               )
             ) : (
               <>
@@ -395,103 +449,102 @@ function GarmentForm({
           Cancel
         </Button>
         <Button type="submit" disabled={save.isPending || combos.length === 0}>
-          {save.isPending
-            ? "Saving…"
-            : editing
-              ? "Save changes"
-              : "Create garment"}
+          {save.isPending ? "Saving…" : editing ? "Save changes" : "Add items"}
         </Button>
       </DialogFooter>
     </form>
   );
 }
 
-/** Starting stock: one box per new colour and size. */
-function StockGrid({
+/** One row per colour and size: its purchased price, and its count. */
+function ItemGrid({
   options,
   combos,
   counts,
+  prices,
+  existing,
+  stocks,
   swatches,
   onCount,
+  onPrice,
 }: {
   options: { name: string; type: "text" | "color"; values: string[] }[];
   combos: string[][];
   counts: Record<string, string>;
+  prices: Record<string, string>;
+  existing: Set<string>;
+  stocks: Record<string, { stock: number; unitCost: number | null }>;
   swatches: Map<string, string>;
   onCount: (key: string, value: string) => void;
+  onPrice: (key: string, value: string) => void;
 }) {
-  const cell = (combo: string[]) => {
-    const key = combo.join("|");
-    const label = combo.join(", ");
-    return (
-      <input
-        value={counts[key] ?? ""}
-        inputMode="numeric"
-        onChange={(e) => onCount(key, e.target.value)}
-        placeholder="0"
-        aria-label={`Stock of ${label}`}
-        className="h-9 w-16 rounded-field border border-input bg-background px-2 text-right text-[0.8125rem] tabular-nums outline-none focus:border-ring"
-      />
-    );
-  };
-
-  if (options.length === 2) {
-    const wanted = new Set(combos.map((c) => c.join("|")));
-    const rowValues = [...new Set(combos.map((c) => c[0]!))];
-    const colValues = [...new Set(combos.map((c) => c[1]!))];
-    return (
-      <div className="overflow-x-auto rounded-panel border border-border">
-        <table className="w-full text-[0.8125rem]">
-          <thead>
-            <tr className="border-b border-border text-left">
-              <th className="px-3 py-2 font-medium">{options[0]!.name}</th>
-              {colValues.map((value) => (
-                <th key={value} className="px-2 py-2 text-center font-medium">
-                  {value}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rowValues.map((row) => (
-              <tr key={row} className="border-b border-border last:border-0">
-                <th className="px-3 py-2 text-left font-normal">
-                  <span className="inline-flex items-center gap-2">
-                    {swatches.get(row) && (
-                      <span
-                        aria-hidden
-                        className="size-3.5 rounded-full ring-1 ring-foreground/15"
-                        style={{ backgroundColor: swatches.get(row) }}
-                      />
-                    )}
-                    {row}
-                  </span>
-                </th>
-                {colValues.map((col) => (
-                  <td key={col} className="px-2 py-1.5 text-center">
-                    {wanted.has(`${row}|${col}`) ? cell([row, col]) : "—"}
+  return (
+    <div className="max-h-72 overflow-auto rounded-panel border border-border">
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 bg-background">
+          <tr className="border-b border-border text-left">
+            {options.map((option) => (
+              <th key={option.name} className="px-3 py-2 font-medium">
+                {option.name}
+              </th>
+            ))}
+            <th className="px-3 py-2 text-right font-medium">Purchased (€)</th>
+            <th className="px-3 py-2 text-right font-medium">How many</th>
+          </tr>
+        </thead>
+        <tbody>
+          {combos.map((combo) => {
+            const key = combo.join("|");
+            const label = combo.join(", ");
+            const kept = existing.has(key);
+            return (
+              <tr key={key} className="border-b border-border last:border-0">
+                {combo.map((value, i) => (
+                  <td key={options[i]?.name ?? value} className="px-3 py-1.5">
+                    <span className="inline-flex items-center gap-2">
+                      {swatches.get(value) && (
+                        <span
+                          aria-hidden
+                          className="size-3.5 shrink-0 rounded-full ring-1 ring-foreground/15"
+                          style={{ backgroundColor: swatches.get(value) }}
+                        />
+                      )}
+                      {value}
+                    </span>
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right">
+                  <input
+                    value={prices[key] ?? ""}
+                    inputMode="decimal"
+                    onChange={(e) => onPrice(key, e.target.value)}
+                    placeholder="10.00"
+                    aria-label={`Purchased price of ${label}`}
+                    className="h-9 w-20 rounded-field border border-input bg-background px-2 text-right text-sm tabular-nums outline-none focus:border-ring"
+                  />
+                </td>
+                <td className="px-3 py-1.5 text-right">
+                  {kept ? (
+                    <span className="inline-block w-16 text-right text-muted-foreground tabular-nums">
+                      {stocks[key]?.stock ?? 0}
+                    </span>
+                  ) : (
+                    <input
+                      value={counts[key] ?? ""}
+                      inputMode="numeric"
+                      onChange={(e) => onCount(key, e.target.value)}
+                      placeholder="0"
+                      aria-label={`Stock of ${label}`}
+                      className="h-9 w-16 rounded-field border border-input bg-background px-2 text-right text-sm tabular-nums outline-none focus:border-ring"
+                    />
+                  )}
+                </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-
-  return (
-    <ul className="divide-y divide-border rounded-panel border border-border">
-      {combos.map((combo) => (
-        <li
-          key={combo.join("|")}
-          className="flex items-center justify-between gap-3 px-3 py-2"
-        >
-          <span className="text-[0.8125rem]">{combo.join(" · ")}</span>
-          {cell(combo)}
-        </li>
-      ))}
-    </ul>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

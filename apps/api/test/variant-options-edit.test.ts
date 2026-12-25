@@ -25,6 +25,7 @@ describe("PUT variant: options", () => {
       name: "Black tee",
       stock: 5,
       price: null,
+      unit_cost: null,
       garment: null,
       options: null,
     }))!.id;

@@ -1,14 +1,15 @@
 import type { AdminOrdersByStatusRow } from "../db/gen";
 import { ORDER_STATUSES } from "./filters";
 
-/** LowStockThreshold: active variants at or below it are flagged. */
-export const LOW_STOCK_THRESHOLD = 5;
+/** LowStockThreshold: active variants at or below it are flagged (under 4). */
+export const LOW_STOCK_THRESHOLD = 3;
 
 /** statsRanges are the dashboard's periods, in days ending today (UTC). */
 export const STATS_RANGES: Record<string, number> = {
   "7d": 7,
   "30d": 30,
   "90d": 90,
+  all: 0,
 };
 
 export const DEFAULT_STATS_RANGE = "30d";

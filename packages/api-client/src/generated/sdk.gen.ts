@@ -492,7 +492,7 @@ export const adminUpdateProduct = <ThrowOnError extends boolean = false>(options
 /**
  * Make variants from a garment
  *
- * One variant per blank of the garment, with the blank's options, price (or selling_price) and stock and the product's images. Combinations the product has are skipped; without a default, the first made becomes it.
+ * One variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it.
  */
 export const adminGenerateVariants = <ThrowOnError extends boolean = false>(options: Options<AdminGenerateVariantsData, ThrowOnError>): RequestResult<AdminGenerateVariantsResponses, AdminGenerateVariantsErrors, ThrowOnError> => (options.client ?? client).post<AdminGenerateVariantsResponses, AdminGenerateVariantsErrors, ThrowOnError>({
     responseType: 'json',
@@ -1144,7 +1144,7 @@ export const adminUpdateSlide = <ThrowOnError extends boolean = false>(options: 
 /**
  * Dashboard figures
  *
- * For a range of days ending today (UTC): sales (paid, shipped and delivered orders, by payment date) and sign-ups against the period before, sales by day and best sellers. Also orders by status, what needs attention, low stock, and the latest orders and reviews.
+ * For a range of days ending today (UTC), or all time: sales (paid, shipped and delivered orders, by payment date), purchases, COGS and profit against the period before, sales by day and best sellers. Also orders by status, what needs attention, low stock, and the latest orders and reviews.
  */
 export const adminGetStats = <ThrowOnError extends boolean = false>(options?: Options<AdminGetStatsData, ThrowOnError>): RequestResult<AdminGetStatsResponses, AdminGetStatsErrors, ThrowOnError> => (options?.client ?? client).get<AdminGetStatsResponses, AdminGetStatsErrors, ThrowOnError>({
     responseType: 'json',
@@ -1796,7 +1796,7 @@ export const adminListGarments = <ThrowOnError extends boolean = false>(options?
 /**
  * Make a garment's blanks
  *
- * One blank per combination of the options, named "Garment, Black, M", with the price. counts sets each new blank's starting stock; a combination left out uses stock. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.
+ * One blank per combination of the options, named "Garment, Black, M". counts sets each colour and size's starting stock and purchased price; a combination left out uses stock and unit_cost. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.
  */
 export const adminSaveGarment = <ThrowOnError extends boolean = false>(options: Options<AdminSaveGarmentData, ThrowOnError>): RequestResult<AdminSaveGarmentResponses, AdminSaveGarmentErrors, ThrowOnError> => (options.client ?? client).post<AdminSaveGarmentResponses, AdminSaveGarmentErrors, ThrowOnError>({
     responseType: 'json',

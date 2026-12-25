@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CategoryNode, StorefrontVariant } from "@repo/types";
-import { formatPrice, fromCents, toCents } from "@/lib/money";
+import { formatPrice, fromCents, toCents, vatIncluded } from "@/lib/money";
 import { activeNav } from "@/lib/nav";
 import {
   buildCategoryTree,
@@ -9,7 +9,7 @@ import {
 } from "@/modules/catalog/lib/category-tree";
 import cloudinaryLoader from "@/lib/image-loader";
 import { formatPriceShort, percentOff } from "@/lib/money";
-import { swatchColor } from "@/lib/swatches";
+import { swatchColor, swatchFill, swatchInk } from "@/lib/swatches";
 import {
   activeFilterCount,
   clearFilters,
@@ -37,6 +37,11 @@ describe("money", () => {
   test("formats cents", () => {
     expect(formatPrice(2900)).toBe("€29.00");
     expect(formatPrice(5)).toBe("€0.05");
+  });
+  test("VAT already inside a price", () => {
+    expect(vatIncluded(2500)).toBe(500);
+    expect(vatIncluded(5890)).toBe(1178);
+    expect(vatIncluded(0)).toBe(0);
   });
   test("parses amounts to cents", () => {
     expect(toCents("12.5")).toBe(1250);
@@ -238,6 +243,11 @@ describe("swatches", () => {
     expect(swatchColor(" Rust ")).toMatch(/^oklch/);
     expect(swatchColor("Mustard")).toMatch(/^oklch/);
     expect(swatchColor("Moonbeam")).toBeNull();
+    expect(swatchFill("Beige", "#d8c8a8")).toBe("#d8c8a8");
+    expect(swatchFill("Olive green", "#23480f")).toBe("#23480f");
+    expect(swatchFill("Grey", "#8a8a8a")).toBe("#8a8a8a");
+    expect(swatchInk("#d8c8a8")).toBe("#1c1917");
+    expect(swatchInk("#23480f")).toBe("white");
   });
 });
 
@@ -320,8 +330,8 @@ describe("variants", () => {
   test("groups options: colours first, values in shopper order", () => {
     const sizeFirst = [variant("1", { size: "L", color: "Red" }), ...variants];
     expect(optionGroups(sizeFirst)).toEqual([
-      { name: "color", type: "color", values: ["Blue", "Red"] },
-      { name: "size", type: "text", values: ["M", "L"] },
+      { name: "color", type: "color", values: ["Blue", "Red"], hexes: {} },
+      { name: "size", type: "text", values: ["M", "L"], hexes: {} },
     ]);
     expect(optionGroups([variant("1", {})])).toEqual([]);
   });

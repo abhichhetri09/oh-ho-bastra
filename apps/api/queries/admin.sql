@@ -11,6 +11,53 @@ FROM orders
 WHERE status IN ('paid', 'shipped', 'delivered', 'partially_refunded')
   AND paid_at >= sqlc.arg(from_time)::timestamptz AND paid_at < sqlc.arg(to_time)::timestamptz;
 
+-- name: AdminPeriodCogs :one
+-- Blank cost of units still counted as sold in [from, to). A line with no
+-- saved cost falls back to the blank's current cost, or 0 when none is set.
+SELECT COALESCE(SUM(
+    GREATEST(
+        oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),
+        0
+    ) * COALESCE(oi.blank_unit_cost, b.unit_cost, 0)
+), 0)::bigint AS cogs
+FROM order_items oi
+JOIN orders o ON o.id = oi.order_id
+LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+LEFT JOIN blanks b ON b.id = pv.blank_id
+LEFT JOIN (
+    SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked
+    FROM order_refund_items ori
+    JOIN order_refunds rf ON rf.id = ori.refund_id
+    WHERE rf.status = 'succeeded'
+    GROUP BY ori.order_item_id
+) r ON r.order_item_id = oi.id
+WHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')
+  AND o.paid_at >= sqlc.arg(from_time)::timestamptz
+  AND o.paid_at < sqlc.arg(to_time)::timestamptz;
+
+-- name: AdminPeriodPurchases :one
+-- Money spent buying blank stock in [from, to).
+SELECT COALESCE(SUM(quantity * unit_cost), 0)::bigint AS purchases
+FROM blank_purchases
+WHERE created_at >= sqlc.arg(from_time)::timestamptz
+  AND created_at < sqlc.arg(to_time)::timestamptz;
+
+-- name: AdminStockValue :one
+-- Cash currently sitting in blanks that have a purchase cost.
+SELECT COALESCE(SUM(stock * unit_cost), 0)::bigint AS stock_value
+FROM blanks
+WHERE unit_cost IS NOT NULL;
+
+-- name: AdminFirstPaidDay :one
+-- The UTC day of the first counted sale, or today when there is none.
+SELECT COALESCE(
+    (MIN(paid_at) AT TIME ZONE 'UTC')::date,
+    (now() AT TIME ZONE 'UTC')::date
+)::text AS day
+FROM orders
+WHERE status IN ('paid', 'shipped', 'delivered', 'partially_refunded')
+  AND paid_at IS NOT NULL;
+
 -- name: AdminCustomerCount :one
 SELECT COUNT(*) FROM users WHERE role = 'customer';
 
@@ -50,10 +97,25 @@ SELECT
     p.name AS product_name,
     COALESCE(p.images[1], MAX(oi.image), '')::text AS image,
     SUM(oi.quantity)::bigint AS units,
-    SUM(oi.line_total)::bigint AS revenue
+    SUM(oi.line_total)::bigint AS revenue,
+    COALESCE(SUM(
+        GREATEST(
+            oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),
+            0
+        ) * COALESCE(oi.blank_unit_cost, b.unit_cost, 0)
+    ), 0)::bigint AS cogs
 FROM order_items oi
 JOIN orders o ON o.id = oi.order_id
 JOIN products p ON p.id = oi.product_id
+LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+LEFT JOIN blanks b ON b.id = pv.blank_id
+LEFT JOIN (
+    SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked
+    FROM order_refund_items ori
+    JOIN order_refunds rf ON rf.id = ori.refund_id
+    WHERE rf.status = 'succeeded'
+    GROUP BY ori.order_item_id
+) r ON r.order_item_id = oi.id
 WHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')
   AND o.paid_at >= sqlc.arg(from_time)::timestamptz AND o.paid_at < sqlc.arg(to_time)::timestamptz
 GROUP BY p.id
@@ -62,7 +124,7 @@ LIMIT 5;
 
 -- name: AdminAttention :one
 -- What needs the admin: paid orders to ship (and those short of stock),
--- emails given up on, and active variants that are sold out.
+-- emails given up on, and stock under 4 (blanks, and variants with no blank).
 SELECT
     (
         SELECT COUNT(*) FROM orders
@@ -75,9 +137,13 @@ SELECT
     )::bigint AS oversold,
     (SELECT COUNT(*) FROM email_outbox WHERE status = 'failed')::bigint AS failed_emails,
     (
-        SELECT COUNT(*) FROM product_variants pv
-        JOIN products p ON p.id = pv.product_id
-        WHERE pv.is_active AND p.is_active AND pv.stock = 0
+        (SELECT COUNT(*) FROM blanks WHERE stock < 4)
+        + (
+            SELECT COUNT(*) FROM product_variants pv
+            JOIN products p ON p.id = pv.product_id
+            WHERE pv.is_active AND p.is_active
+              AND pv.blank_id IS NULL AND pv.stock < 4
+        )
     )::bigint AS out_of_stock;
 
 -- name: AdminRecentReviews :many
@@ -105,10 +171,30 @@ ORDER BY pv.stock, p.name, pv.id
 LIMIT 10;
 
 -- name: AdminRecentOrders :many
-SELECT id, number, status, total, currency, email, created_at, paid_at
-FROM orders
-WHERE status IN ('paid', 'shipped', 'delivered', 'partially_refunded', 'refunded')
-ORDER BY created_at DESC, id DESC
+SELECT
+    o.id, o.number, o.status, o.total, o.currency, o.email, o.created_at, o.paid_at,
+    COALESCE((
+        SELECT SUM(
+            GREATEST(
+                oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),
+                0
+            ) * COALESCE(oi.blank_unit_cost, b.unit_cost, 0)
+        )
+        FROM order_items oi
+        LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+        LEFT JOIN blanks b ON b.id = pv.blank_id
+        LEFT JOIN (
+            SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked
+            FROM order_refund_items ori
+            JOIN order_refunds rf ON rf.id = ori.refund_id
+            WHERE rf.status = 'succeeded'
+            GROUP BY ori.order_item_id
+        ) r ON r.order_item_id = oi.id
+        WHERE oi.order_id = o.id
+    ), 0)::bigint AS cogs
+FROM orders o
+WHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded', 'refunded')
+ORDER BY o.created_at DESC, o.id DESC
 LIMIT 5;
 
 -- name: AdminListVariants :many
@@ -118,7 +204,21 @@ SELECT
     (
         SELECT COALESCE(
             json_agg(
-                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)
+                jsonb_build_object(
+                    'name', po.name,
+                    'value', pov.value,
+                    'type', po.type,
+                    'hex', (
+                        SELECT av.hex
+                        FROM attribute_values av
+                        JOIN attributes a ON a.id = av.attribute_id
+                        WHERE po.type = 'color'
+                          AND a.type = 'color'
+                          AND lower(av.value) = lower(pov.value)
+                        ORDER BY a.position
+                        LIMIT 1
+                    )
+                )
                 ORDER BY po.name
             ),
             '[]'::json

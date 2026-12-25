@@ -20,6 +20,7 @@ import {
   recordStripeEvent,
   setOrderSession,
   takeStock,
+  variantBlankCosts,
   type GetCartLinesRow,
   type Order,
 } from "../db/gen";
@@ -340,6 +341,14 @@ export class CheckoutService implements fulfilment.FulfilmentContext {
           discount,
         });
       }
+      const costs = new Map(
+        (
+          await variantBlankCosts(
+            tx,
+            lines.map((line) => line.variant_id),
+          )
+        ).map((row) => [row.id, row.unit_cost]),
+      );
       for (const line of lines) {
         await createOrderItem(tx, {
           order_id: order.id,
@@ -353,6 +362,7 @@ export class CheckoutService implements fulfilment.FulfilmentContext {
           unit_price: line.price,
           quantity: line.quantity,
           line_total: line.price * line.quantity,
+          blank_unit_cost: costs.get(line.variant_id) ?? null,
         });
       }
       return { order, lines };

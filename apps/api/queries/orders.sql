@@ -62,9 +62,16 @@ RETURNING *;
 -- name: CreateOrderItem :exec
 INSERT INTO order_items (
     order_id, variant_id, product_id, product_name, product_slug, sku,
-    options, image, unit_price, quantity, line_total
+    options, image, unit_price, quantity, line_total, blank_unit_cost
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+
+-- name: VariantBlankCosts :many
+-- The purchase cost of the blank each variant is printed on, if it has one.
+SELECT pv.id, b.unit_cost
+FROM product_variants pv
+LEFT JOIN blanks b ON b.id = pv.blank_id
+WHERE pv.id = ANY(@ids::uuid[]);
 
 -- name: SetOrderSession :exec
 UPDATE orders SET stripe_session_id = $2 WHERE id = $1;
@@ -134,7 +141,14 @@ UPDATE orders SET user_id = @account_id
 WHERE user_id = @guest_id AND lower(email) = lower(@email::text);
 
 -- name: GetOrderItems :many
-SELECT * FROM order_items WHERE order_id = $1 ORDER BY product_name, id;
+-- The customer-facing line. The blank cost stays on the row for profit, and
+-- is not part of this shape.
+SELECT
+    id, order_id, variant_id, product_id, product_name, product_slug, sku,
+    options, image, unit_price, quantity, line_total, stock_shortfall
+FROM order_items
+WHERE order_id = $1
+ORDER BY product_name, id;
 
 -- name: CountOrders :one
 -- Orders the customer placed, not abandoned checkouts.

@@ -33,6 +33,15 @@ export function percentOff(selling: number, offer: number): number {
   return selling > 0 ? Math.round(((selling - offer) / selling) * 100) : 0;
 }
 
+/** Prices already include this VAT. It is not added on top. */
+export const VAT_PERCENT = 25;
+
+/** The VAT already inside a VAT-inclusive amount, in cents. */
+export function vatIncluded(gross: number): number {
+  if (gross <= 0) return 0;
+  return Math.round((gross * VAT_PERCENT) / (100 + VAT_PERCENT));
+}
+
 /** "12.5" → 1250; null for anything that isn't a non-negative amount. */
 export function toCents(amount: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(amount.trim())) return null;

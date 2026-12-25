@@ -154,7 +154,7 @@ describe("GET /admin/stats", () => {
       expect(res.status, q).toBe(400);
       expect(res.body).toEqual({
         success: false,
-        message: "range must be 7d, 30d or 90d",
+        message: "range must be 7d, 30d, 90d or all",
         code: "INVALID_QUERY_PARAMETER",
       });
     }
@@ -169,6 +169,10 @@ describe("GET /admin/stats", () => {
       orders: 0,
       average_order_value: 0,
       new_customers: 0,
+      purchases: 0,
+      cogs: 0,
+      gross_profit: 0,
+      gross_margin: 0,
     };
     const { series, ...rest } = res.body.data;
     expect(rest).toEqual({
@@ -176,6 +180,7 @@ describe("GET /admin/stats", () => {
       current: zero,
       previous: zero,
       customers: 0,
+      stock_value: 0,
       orders_by_status: EMPTY_STATUSES,
       top_products: [],
       needs_attention: {
@@ -218,6 +223,10 @@ describe("GET /admin/stats", () => {
       orders: 2,
       average_order_value: 1500,
       new_customers: 1,
+      purchases: 0,
+      cogs: 0,
+      gross_profit: 3001,
+      gross_margin: 100,
     });
     expect(d.customers).toBe(1);
     expect(d.series).toHaveLength(7);
@@ -235,6 +244,8 @@ describe("GET /admin/stats", () => {
         image: "https://img/1.jpg",
         units: 3,
         revenue: 7500,
+        cogs: 0,
+        profit: 7500,
       },
     ]);
     expect(d.needs_attention).toEqual({
@@ -250,6 +261,57 @@ describe("GET /admin/stats", () => {
       garment: null,
     });
     expect(d.recent_orders).toHaveLength(2);
+    expect(d.recent_orders[0]).toMatchObject({ cogs: 0 });
+  });
+
+  it("counts purchases, COGS and profit from blank costs", async () => {
+    const customer = await makeUser(db);
+    const product = await makeProduct("Cost Tee", { stock: 5 });
+    const blank = await db.query(
+      `INSERT INTO blanks (name, stock, garment, unit_cost)
+       VALUES ('Cost tee, Black, M', 5, 'Cost tee', 1000) RETURNING id`,
+    );
+    const blankId = (blank.rows[0] as { id: string }).id;
+    await db.query("UPDATE product_variants SET blank_id = $2 WHERE id = $1", [
+      product.variantId,
+      blankId,
+    ]);
+    await db.query(
+      `INSERT INTO blank_purchases (blank_id, quantity, unit_cost)
+       VALUES ($1, 5, 1000)`,
+      [blankId],
+    );
+    const order = await makeOrder(customer, { subtotal: 2500, shipping: 0 });
+    await db.query(
+      `INSERT INTO order_items (order_id, variant_id, product_id, product_name, product_slug, sku, unit_price, quantity, line_total, blank_unit_cost)
+       VALUES ($1, $2, $3, 'Cost Tee', 'cost-tee', 'HEA-1', 2500, 1, 2500, 1000)`,
+      [order.id, product.variantId, product.productId],
+    );
+
+    const res = await get("/stats?range=7d");
+    expect(res.status).toBe(200);
+    expect(res.body.data.current).toMatchObject({
+      revenue: 2500,
+      purchases: 5000,
+      cogs: 1000,
+      gross_profit: 1500,
+      gross_margin: 60,
+    });
+    expect(res.body.data.stock_value).toBe(5000);
+    expect(res.body.data.top_products[0]).toMatchObject({
+      cogs: 1000,
+      profit: 1500,
+    });
+    expect(res.body.data.recent_orders[0]).toMatchObject({
+      cogs: 1000,
+      profit: 1500,
+    });
+
+    const all = await get("/stats?range=all");
+    expect(all.status).toBe(200);
+    expect(all.body.data.range).toBe("all");
+    expect(all.body.data.current.revenue).toBe(2500);
+    expect(all.body.data.previous.revenue).toBe(0);
   });
 
   it("names the garment of a low-stock variant printed on a blank", async () => {

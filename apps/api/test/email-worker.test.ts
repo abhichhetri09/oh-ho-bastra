@@ -72,6 +72,7 @@ async function placeOrder(): Promise<Order> {
     unit_price: 2900,
     quantity: 1,
     line_total: 2900,
+    blank_unit_cost: null,
   });
   return order!;
 }

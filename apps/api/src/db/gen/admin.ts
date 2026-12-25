@@ -23,6 +23,65 @@ export async function adminPeriodTotals(db: Queryable, p: AdminPeriodTotalsParam
   return (rows[0] as AdminPeriodTotalsRow | undefined) ?? null;
 }
 
+// Blank cost of units still counted as sold in [from, to). A line with no
+// saved cost falls back to the blank's current cost, or 0 when none is set.
+export const adminPeriodCogsSql = "SELECT COALESCE(SUM(\n    GREATEST(\n        oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),\n        0\n    ) * COALESCE(oi.blank_unit_cost, b.unit_cost, 0)\n), 0)::bigint AS cogs\nFROM order_items oi\nJOIN orders o ON o.id = oi.order_id\nLEFT JOIN product_variants pv ON pv.id = oi.variant_id\nLEFT JOIN blanks b ON b.id = pv.blank_id\nLEFT JOIN (\n    SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked\n    FROM order_refund_items ori\n    JOIN order_refunds rf ON rf.id = ori.refund_id\n    WHERE rf.status = 'succeeded'\n    GROUP BY ori.order_item_id\n) r ON r.order_item_id = oi.id\nWHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')\n  AND o.paid_at >= $1::timestamptz\n  AND o.paid_at < $2::timestamptz";
+
+export interface AdminPeriodCogsParams {
+  from_time: Date | string;
+  to_time: Date | string;
+}
+
+export interface AdminPeriodCogsRow {
+  cogs: number;
+}
+
+export async function adminPeriodCogs(db: Queryable, p: AdminPeriodCogsParams): Promise<AdminPeriodCogsRow | null> {
+  const { rows } = await db.query(adminPeriodCogsSql, [p["from_time"], p["to_time"]]);
+  return (rows[0] as AdminPeriodCogsRow | undefined) ?? null;
+}
+
+// Money spent buying blank stock in [from, to).
+export const adminPeriodPurchasesSql = "SELECT COALESCE(SUM(quantity * unit_cost), 0)::bigint AS purchases\nFROM blank_purchases\nWHERE created_at >= $1::timestamptz\n  AND created_at < $2::timestamptz";
+
+export interface AdminPeriodPurchasesParams {
+  from_time: Date | string;
+  to_time: Date | string;
+}
+
+export interface AdminPeriodPurchasesRow {
+  purchases: number;
+}
+
+export async function adminPeriodPurchases(db: Queryable, p: AdminPeriodPurchasesParams): Promise<AdminPeriodPurchasesRow | null> {
+  const { rows } = await db.query(adminPeriodPurchasesSql, [p["from_time"], p["to_time"]]);
+  return (rows[0] as AdminPeriodPurchasesRow | undefined) ?? null;
+}
+
+// Cash currently sitting in blanks that have a purchase cost.
+export const adminStockValueSql = "SELECT COALESCE(SUM(stock * unit_cost), 0)::bigint AS stock_value\nFROM blanks\nWHERE unit_cost IS NOT NULL";
+
+export interface AdminStockValueRow {
+  stock_value: number;
+}
+
+export async function adminStockValue(db: Queryable): Promise<AdminStockValueRow | null> {
+  const { rows } = await db.query(adminStockValueSql, []);
+  return (rows[0] as AdminStockValueRow | undefined) ?? null;
+}
+
+// The UTC day of the first counted sale, or today when there is none.
+export const adminFirstPaidDaySql = "SELECT COALESCE(\n    (MIN(paid_at) AT TIME ZONE 'UTC')::date,\n    (now() AT TIME ZONE 'UTC')::date\n)::text AS day\nFROM orders\nWHERE status IN ('paid', 'shipped', 'delivered', 'partially_refunded')\n  AND paid_at IS NOT NULL";
+
+export interface AdminFirstPaidDayRow {
+  day: string;
+}
+
+export async function adminFirstPaidDay(db: Queryable): Promise<AdminFirstPaidDayRow | null> {
+  const { rows } = await db.query(adminFirstPaidDaySql, []);
+  return (rows[0] as AdminFirstPaidDayRow | undefined) ?? null;
+}
+
 export const adminCustomerCountSql = "SELECT COUNT(*) FROM users WHERE role = 'customer'";
 
 export interface AdminCustomerCountRow {
@@ -79,7 +138,7 @@ export async function adminOrdersByStatus(db: Queryable): Promise<AdminOrdersByS
 }
 
 // Best sellers by revenue among sales paid in [from, to).
-export const adminTopProductsSql = "SELECT\n    p.id AS product_id,\n    p.name AS product_name,\n    COALESCE(p.images[1], MAX(oi.image), '')::text AS image,\n    SUM(oi.quantity)::bigint AS units,\n    SUM(oi.line_total)::bigint AS revenue\nFROM order_items oi\nJOIN orders o ON o.id = oi.order_id\nJOIN products p ON p.id = oi.product_id\nWHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')\n  AND o.paid_at >= $1::timestamptz AND o.paid_at < $2::timestamptz\nGROUP BY p.id\nORDER BY revenue DESC, units DESC, p.name\nLIMIT 5";
+export const adminTopProductsSql = "SELECT\n    p.id AS product_id,\n    p.name AS product_name,\n    COALESCE(p.images[1], MAX(oi.image), '')::text AS image,\n    SUM(oi.quantity)::bigint AS units,\n    SUM(oi.line_total)::bigint AS revenue,\n    COALESCE(SUM(\n        GREATEST(\n            oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),\n            0\n        ) * COALESCE(oi.blank_unit_cost, b.unit_cost, 0)\n    ), 0)::bigint AS cogs\nFROM order_items oi\nJOIN orders o ON o.id = oi.order_id\nJOIN products p ON p.id = oi.product_id\nLEFT JOIN product_variants pv ON pv.id = oi.variant_id\nLEFT JOIN blanks b ON b.id = pv.blank_id\nLEFT JOIN (\n    SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked\n    FROM order_refund_items ori\n    JOIN order_refunds rf ON rf.id = ori.refund_id\n    WHERE rf.status = 'succeeded'\n    GROUP BY ori.order_item_id\n) r ON r.order_item_id = oi.id\nWHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')\n  AND o.paid_at >= $1::timestamptz AND o.paid_at < $2::timestamptz\nGROUP BY p.id\nORDER BY revenue DESC, units DESC, p.name\nLIMIT 5";
 
 export interface AdminTopProductsParams {
   from_time: Date | string;
@@ -92,6 +151,7 @@ export interface AdminTopProductsRow {
   image: string;
   units: number;
   revenue: number;
+  cogs: number;
 }
 
 export async function adminTopProducts(db: Queryable, p: AdminTopProductsParams): Promise<AdminTopProductsRow[]> {
@@ -100,8 +160,8 @@ export async function adminTopProducts(db: Queryable, p: AdminTopProductsParams)
 }
 
 // What needs the admin: paid orders to ship (and those short of stock),
-// emails given up on, and active variants that are sold out.
-export const adminAttentionSql = "SELECT\n    (\n        SELECT COUNT(*) FROM orders\n        WHERE status = 'paid' OR (status = 'partially_refunded' AND shipped_at IS NULL)\n    )::bigint AS to_ship,\n    (\n        SELECT COUNT(DISTINCT o.id) FROM orders o\n        JOIN order_items oi ON oi.order_id = o.id\n        WHERE o.status = 'paid' AND oi.stock_shortfall > 0\n    )::bigint AS oversold,\n    (SELECT COUNT(*) FROM email_outbox WHERE status = 'failed')::bigint AS failed_emails,\n    (\n        SELECT COUNT(*) FROM product_variants pv\n        JOIN products p ON p.id = pv.product_id\n        WHERE pv.is_active AND p.is_active AND pv.stock = 0\n    )::bigint AS out_of_stock";
+// emails given up on, and stock under 4 (blanks, and variants with no blank).
+export const adminAttentionSql = "SELECT\n    (\n        SELECT COUNT(*) FROM orders\n        WHERE status = 'paid' OR (status = 'partially_refunded' AND shipped_at IS NULL)\n    )::bigint AS to_ship,\n    (\n        SELECT COUNT(DISTINCT o.id) FROM orders o\n        JOIN order_items oi ON oi.order_id = o.id\n        WHERE o.status = 'paid' AND oi.stock_shortfall > 0\n    )::bigint AS oversold,\n    (SELECT COUNT(*) FROM email_outbox WHERE status = 'failed')::bigint AS failed_emails,\n    (\n        (SELECT COUNT(*) FROM blanks WHERE stock < 4)\n        + (\n            SELECT COUNT(*) FROM product_variants pv\n            JOIN products p ON p.id = pv.product_id\n            WHERE pv.is_active AND p.is_active\n              AND pv.blank_id IS NULL AND pv.stock < 4\n        )\n    )::bigint AS out_of_stock";
 
 export interface AdminAttentionRow {
   to_ship: number;
@@ -149,7 +209,7 @@ export async function adminLowStock(db: Queryable, threshold: number): Promise<A
   return rows as AdminLowStockRow[];
 }
 
-export const adminRecentOrdersSql = "SELECT id, number, status, total, currency, email, created_at, paid_at\nFROM orders\nWHERE status IN ('paid', 'shipped', 'delivered', 'partially_refunded', 'refunded')\nORDER BY created_at DESC, id DESC\nLIMIT 5";
+export const adminRecentOrdersSql = "SELECT\n    o.id, o.number, o.status, o.total, o.currency, o.email, o.created_at, o.paid_at,\n    COALESCE((\n        SELECT SUM(\n            GREATEST(\n                oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),\n                0\n            ) * COALESCE(oi.blank_unit_cost, b.unit_cost, 0)\n        )\n        FROM order_items oi\n        LEFT JOIN product_variants pv ON pv.id = oi.variant_id\n        LEFT JOIN blanks b ON b.id = pv.blank_id\n        LEFT JOIN (\n            SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked\n            FROM order_refund_items ori\n            JOIN order_refunds rf ON rf.id = ori.refund_id\n            WHERE rf.status = 'succeeded'\n            GROUP BY ori.order_item_id\n        ) r ON r.order_item_id = oi.id\n        WHERE oi.order_id = o.id\n    ), 0)::bigint AS cogs\nFROM orders o\nWHERE o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded', 'refunded')\nORDER BY o.created_at DESC, o.id DESC\nLIMIT 5";
 
 export interface AdminRecentOrdersRow {
   id: string;
@@ -160,6 +220,7 @@ export interface AdminRecentOrdersRow {
   email: string;
   created_at: Date;
   paid_at: Date | null;
+  cogs: number;
 }
 
 export async function adminRecentOrders(db: Queryable): Promise<AdminRecentOrdersRow[]> {
@@ -168,7 +229,7 @@ export async function adminRecentOrders(db: Queryable): Promise<AdminRecentOrder
 }
 
 // Every variant of a product, inactive ones too, with its options.
-export const adminListVariantsSql = "SELECT\n    pv.id, pv.product_id, pv.sku, pv.stock, pv.images, pv.image_public_ids, pv.selling_price, pv.offer_price, pv.is_default, pv.is_active, pv.created_at, pv.updated_at, pv.option_combination_key, pv.offer_expires_at, pv.blank_id,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = pv.id\n    ) AS options\nFROM product_variants pv\nWHERE pv.product_id = $1\nORDER BY pv.is_default DESC, pv.created_at, pv.id";
+export const adminListVariantsSql = "SELECT\n    pv.id, pv.product_id, pv.sku, pv.stock, pv.images, pv.image_public_ids, pv.selling_price, pv.offer_price, pv.is_default, pv.is_active, pv.created_at, pv.updated_at, pv.option_combination_key, pv.offer_expires_at, pv.blank_id,\n    (\n        SELECT COALESCE(\n            json_agg(\n                jsonb_build_object(\n                    'name', po.name,\n                    'value', pov.value,\n                    'type', po.type,\n                    'hex', (\n                        SELECT av.hex\n                        FROM attribute_values av\n                        JOIN attributes a ON a.id = av.attribute_id\n                        WHERE po.type = 'color'\n                          AND a.type = 'color'\n                          AND lower(av.value) = lower(pov.value)\n                        ORDER BY a.position\n                        LIMIT 1\n                    )\n                )\n                ORDER BY po.name\n            ),\n            '[]'::json\n        )\n        FROM variant_option_values vov\n        JOIN product_option_values pov ON pov.id = vov.option_value_id\n        JOIN product_options po ON po.id = pov.option_id\n        WHERE vov.variant_id = pv.id\n    ) AS options\nFROM product_variants pv\nWHERE pv.product_id = $1\nORDER BY pv.is_default DESC, pv.created_at, pv.id";
 
 export interface AdminListVariantsRow {
   id: string;

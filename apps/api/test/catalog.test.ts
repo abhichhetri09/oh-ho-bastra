@@ -337,10 +337,30 @@ describe("GET /products", () => {
       max_price: 9000,
     });
     expect(res.body.data.filter_options).toEqual([
-      { option_name: "color", option_value: "Black", option_type: "color" },
-      { option_name: "color", option_value: "White", option_type: "color" },
-      { option_name: "size", option_value: "L", option_type: "text" },
-      { option_name: "size", option_value: "M", option_type: "text" },
+      {
+        option_name: "color",
+        option_value: "Black",
+        option_type: "color",
+        hex: null,
+      },
+      {
+        option_name: "color",
+        option_value: "White",
+        option_type: "color",
+        hex: null,
+      },
+      {
+        option_name: "size",
+        option_value: "L",
+        option_type: "text",
+        hex: null,
+      },
+      {
+        option_name: "size",
+        option_value: "M",
+        option_type: "text",
+        hex: null,
+      },
     ]);
   });
 
@@ -488,7 +508,12 @@ describe("GET /products", () => {
       max_price: 3000,
     });
     expect(res.body.data.filter_options).toEqual([
-      { option_name: "size", option_value: "M", option_type: "text" },
+      {
+        option_name: "size",
+        option_value: "M",
+        option_type: "text",
+        hex: null,
+      },
     ]);
   });
 

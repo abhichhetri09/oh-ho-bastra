@@ -11,7 +11,7 @@ export function registerAdminPaths() {
     tag: "Admin",
     summary: "Dashboard figures",
     description:
-      "For a range of days ending today (UTC): sales (paid, shipped and delivered orders, by payment date) and sign-ups against the period before, sales by day and best sellers. Also orders by status, what needs attention, low stock, and the latest orders and reviews.",
+      "For a range of days ending today (UTC), or all time: sales (paid, shipped and delivered orders, by payment date), purchases, COGS and profit against the period before, sales by day and best sellers. Also orders by status, what needs attention, low stock, and the latest orders and reviews.",
     auth: "admin",
     request: {
       query: z.object({

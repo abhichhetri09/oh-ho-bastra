@@ -2,6 +2,7 @@ import type { AdminListProductsData } from "@repo/api-client";
 import type { ProductSort, SortDir } from "@repo/types";
 
 export type ProductStatus = "active" | "inactive";
+export type BlankFilter = "low" | "unlinked";
 
 /** The admin products table's state, mirrored in its URL. */
 export type AdminProductFilters = {
@@ -9,6 +10,7 @@ export type AdminProductFilters = {
   q: string;
   status: ProductStatus | "";
   category: string;
+  blank: BlankFilter | "";
   /** "" is the default order (newest first). */
   sort: ProductSort | "";
   dir: SortDir;
@@ -27,6 +29,7 @@ export const EMPTY_FILTERS: AdminProductFilters = {
   q: "",
   status: "",
   category: "",
+  blank: "",
   sort: "",
   dir: "desc",
 };
@@ -42,11 +45,13 @@ export function parseAdminProductFilters(params: Params): AdminProductFilters {
   const page = Number(first(params.page));
   const status = first(params.status);
   const sort = first(params.sort) as ProductSort;
+  const blank = first(params.blank);
   return {
     page: Number.isInteger(page) && page > 0 ? page : 1,
     q: first(params.q).slice(0, 100),
     status: status === "active" || status === "inactive" ? status : "",
     category: first(params.category),
+    blank: blank === "low" || blank === "unlinked" ? blank : "",
     ...(PRODUCT_SORTS.includes(sort)
       ? { sort, dir: first(params.dir) === "asc" ? "asc" : "desc" }
       : { sort: "", dir: "desc" }),
@@ -62,6 +67,7 @@ export function adminProductsQuery(
     ...(f.q && { q: f.q }),
     ...(f.status && { status: f.status }),
     ...(f.category && { category: f.category }),
+    ...(f.blank && { blank: f.blank }),
     ...(f.sort && { sort: f.sort, dir: f.dir }),
   };
 }
@@ -72,6 +78,7 @@ export function adminProductsSearch(f: AdminProductFilters): string {
   if (f.q) params.set("q", f.q);
   if (f.status) params.set("status", f.status);
   if (f.category) params.set("category", f.category);
+  if (f.blank) params.set("blank", f.blank);
   if (f.sort) {
     params.set("sort", f.sort);
     params.set("dir", f.dir);

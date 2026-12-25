@@ -71,6 +71,12 @@ const statusItems = [
   { value: "inactive", label: "Hidden" },
 ];
 
+const blankItems = [
+  { value: ALL, label: "Any blank" },
+  { value: "low", label: "Blank under 4" },
+  { value: "unlinked", label: "Unlinked to blank" },
+];
+
 export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState(initial.q);
@@ -133,7 +139,9 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
     },
   });
 
-  const filtered = Boolean(filters.q || filters.status || filters.category);
+  const filtered = Boolean(
+    filters.q || filters.status || filters.category || filters.blank,
+  );
   const sortProps = {
     sort: filters.sort,
     dir: filters.dir,
@@ -184,7 +192,7 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
             maxLength={100}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:flex">
+        <div className="grid grid-cols-2 gap-3 lg:flex xl:grid-cols-3">
           <Select
             value={filters.status || ALL}
             onValueChange={(value) =>
@@ -230,6 +238,28 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
                   <span style={{ paddingLeft: `${item.depth}rem` }}>
                     {item.label}
                   </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={filters.blank || ALL}
+            onValueChange={(value) =>
+              setFilters((f) => ({
+                ...f,
+                blank: value === "low" || value === "unlinked" ? value : "",
+                page: 1,
+              }))
+            }
+            items={blankItems}
+          >
+            <SelectTrigger aria-label="Blank" className="h-10 w-full lg:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {blankItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -315,7 +345,7 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
           products.isPlaceholderData && "opacity-60",
         )}
       >
-        <Table className="min-w-[48rem]">
+        <Table className="min-w-[56rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10">
@@ -334,6 +364,7 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
                 {...sortProps}
                 className="w-[45%]"
               />
+              <TableHead>Blank</TableHead>
               <FilterableHead
                 label="Category"
                 value={filters.category}
@@ -380,14 +411,14 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
             {products.isPending ? (
               Array.from({ length: 6 }, (_, i) => (
                 <TableRow key={i}>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={8}>
                     <Skeleton className="h-12" />
                   </TableCell>
                 </TableRow>
               ))
             ) : products.isError && !outOfRange ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="py-16 text-center">
+                <TableCell colSpan={8} className="py-16 text-center">
                   <p className="mb-4 text-sm text-muted-foreground">
                     The products couldn&apos;t load.
                   </p>
@@ -398,7 +429,7 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="py-16 text-center">
+                <TableCell colSpan={8} className="py-16 text-center">
                   <p className="font-serif text-2xl">
                     {filtered ? "Nothing matches." : "No products yet."}
                   </p>
@@ -525,6 +556,31 @@ function ProductRow({
             </span>
           </span>
         </Link>
+      </TableCell>
+      <TableCell className="max-w-[14rem]">
+        {product.unlinked && !product.blank_names ? (
+          <span className="text-clay">Not linked</span>
+        ) : (
+          <>
+            <span className="block truncate text-[0.8125rem]">
+              {product.blank_names || "Not linked"}
+            </span>
+            <span
+              className={cn(
+                "block font-mono text-[0.625rem] tabular-nums",
+                product.blank_stock !== null && product.blank_stock < 4
+                  ? "text-clay"
+                  : "text-muted-foreground",
+              )}
+            >
+              {product.blank_stock === null
+                ? product.unlinked
+                  ? "Some variants unlinked"
+                  : "No blank stock"
+                : `${product.blank_stock} left${product.unlinked ? " · some unlinked" : ""}`}
+            </span>
+          </>
+        )}
       </TableCell>
       <TableCell className="text-muted-foreground">
         {product.category_name ?? <span className="italic">None</span>}

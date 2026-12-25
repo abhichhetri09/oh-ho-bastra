@@ -1,7 +1,7 @@
 "use client";
 
 import type { StorefrontVariant } from "@repo/types";
-import { swatchColor } from "@/lib/swatches";
+import { swatchFill } from "@/lib/swatches";
 import { cn } from "@/lib/utils";
 import { optionLabel } from "../lib/option-order";
 import {
@@ -52,6 +52,7 @@ export function VariantSelector({
                 <Swatch
                   key={value}
                   value={value}
+                  hex={group.hexes[value]}
                   selected={selected}
                   soldOut={soldOut}
                   label={label}
@@ -90,20 +91,23 @@ export function VariantSelector({
 
 function Swatch({
   value,
+  hex,
   selected,
   soldOut,
   label,
   onClick,
 }: {
   value: string;
+  hex?: string;
   selected: boolean;
   soldOut: boolean;
   label: string;
   onClick: () => void;
 }) {
-  const color = swatchColor(value);
+  const color = swatchFill(value, hex);
+  // A colour with no swatch and no saved hex stays a labelled box, so the
+  // shop does not guess a colour.
   if (!color) {
-    // Unknown colour name: a labelled chip instead of a guessed swatch.
     return (
       <button
         type="button"
@@ -113,7 +117,7 @@ function Swatch({
         className={cn(
           "h-11 rounded-control border px-4 text-[0.8125rem] transition-colors",
           selected
-            ? "border-primary bg-primary text-primary-foreground"
+            ? "border-primary bg-primary text-primary-foreground ring-[1.5px] ring-foreground ring-offset-2 ring-offset-background"
             : "border-border hover:border-foreground",
           soldOut && "line-through",
         )}

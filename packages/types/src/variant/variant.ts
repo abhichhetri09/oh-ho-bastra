@@ -240,13 +240,12 @@ export const GenerateVariantsBodySchema = z
       .int()
       .positive()
       .max(100_000_000)
-      .optional()
-      .describe("Every new variant's price; omit to use each blank's own."),
+      .describe("Every new variant's selling price, in cents"),
   })
   .meta({
     id: "GenerateVariantsBody",
     description:
-      "Makes one variant per blank of the garment, with the blank's options, price and stock and the product's images. Combinations the product already has are skipped.",
+      "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped.",
   });
 export type GenerateVariantsBody = z.infer<typeof GenerateVariantsBodySchema>;
 

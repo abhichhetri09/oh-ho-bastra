@@ -1,6 +1,6 @@
-// Colour option values are free text ("Purple", "Sky"). Known names map to a
-// tuned swatch; unknown ones get null and render as a labelled chip. (No
-// CSS.supports() fallback: it would differ between server and client
+// Colour option values are free text ("Purple", "Sky"). A saved hex, or a
+// known name, fills a circle. A name with neither stays a labelled chip.
+// (No CSS.supports() fallback: it would differ between server and client
 // renders.)
 
 const SWATCHES: Record<string, string> = {
@@ -9,6 +9,7 @@ const SWATCHES: Record<string, string> = {
   ivory: "oklch(0.95 0.03 90)",
   ecru: "oklch(0.9 0.035 85)",
   sand: "oklch(0.84 0.05 80)",
+  beige: "oklch(0.84 0.04 85)",
   camel: "oklch(0.68 0.09 65)",
   tan: "oklch(0.7 0.08 60)",
   brown: "oklch(0.42 0.07 50)",
@@ -21,6 +22,7 @@ const SWATCHES: Record<string, string> = {
   mustard: "oklch(0.78 0.15 85)",
   yellow: "oklch(0.88 0.16 95)",
   olive: "oklch(0.55 0.08 120)",
+  "olive green": "oklch(0.32 0.06 130)",
   sage: "oklch(0.72 0.05 140)",
   mint: "oklch(0.88 0.06 165)",
   green: "oklch(0.55 0.13 150)",
@@ -45,6 +47,23 @@ export function swatchColor(value: string): string | null {
   return SWATCHES[value.trim().toLowerCase()] ?? null;
 }
 
+/** The saved swatch, else the name's colour. */
+export function swatchFill(value: string, hex?: string | null): string | null {
+  return hex || swatchColor(value);
+}
+
+/** Light ink on a dark swatch, dark ink on a light one. */
+export function swatchInk(color: string): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
+  // Swatch fills stay the same in every theme, so the ink does too.
+  if (!hex) return "#1c1917";
+  const n = Number.parseInt(hex, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#1c1917" : "white";
+}
+
 /** Light swatches need a visible ring against the paper background. */
 export function isLightSwatch(value: string): boolean {
   return [
@@ -55,6 +74,7 @@ export function isLightSwatch(value: string): boolean {
     "sky",
     "yellow",
     "sand",
+    "beige",
     "mint",
   ].includes(value.trim().toLowerCase());
 }

@@ -11,6 +11,12 @@ export const BlankSchema = z
     id: Uuid,
     name: z.string(),
     stock: z.int().nonnegative(),
+    received: z
+      .int()
+      .nonnegative()
+      .describe(
+        "Pieces ever added to this blank. Remaining stock plus units sold or still held by an order",
+      ),
     garment: z
       .string()
       .nullable()
@@ -19,6 +25,15 @@ export const BlankSchema = z
       .array(VariantOptionSchema)
       .describe("Its option values (Colour, Size), given to its variants"),
     price: Cents.nullable().describe("The usual price of a print on it"),
+    unit_cost: Cents.nullable().describe(
+      "What one piece costs to buy now, in cents. Not the product's selling price",
+    ),
+    spent: z
+      .int()
+      .nonnegative()
+      .describe(
+        "Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it",
+      ),
     created_at: Timestamp,
     updated_at: Timestamp,
   })
@@ -31,6 +46,12 @@ export type Blank = z.infer<typeof BlankSchema>;
 
 export const AdminBlankSchema = BlankSchema.extend({
   variant_count: z.int().nonnegative().describe("Variants drawing on it"),
+  sold: z
+    .int()
+    .nonnegative()
+    .describe(
+      "Pieces sold from this blank: paid orders, minus shortfalls and restocked refunds",
+    ),
 }).meta({ id: "AdminBlank" });
 export type AdminBlank = z.infer<typeof AdminBlankSchema>;
 
@@ -45,6 +66,15 @@ export const BlankBodySchema = z
       .nullable()
       .optional()
       .describe("The usual price of a print on it, in cents; null for none"),
+    unit_cost: z
+      .int()
+      .positive()
+      .max(100_000_000)
+      .nullable()
+      .optional()
+      .describe(
+        "What one piece costs to buy, in cents. Left out, the saved cost stays",
+      ),
     garment: z
       .string()
       .trim()
@@ -125,7 +155,14 @@ export const GarmentBodySchema = z
         message: "Options must not repeat",
         params: { code: "DUPLICATE_ITEM" },
       }),
-    price: z.int().positive().max(100_000_000).describe("In cents"),
+    unit_cost: z
+      .int()
+      .positive()
+      .max(100_000_000)
+      .optional()
+      .describe(
+        "What one piece costs to buy, in cents, when a colour and size does not name its own",
+      ),
     stock: z
       .int()
       .min(0)
@@ -142,12 +179,18 @@ export const GarmentBodySchema = z
             .max(3)
             .describe("The option values, in the same order as options"),
           stock: z.int().min(0).max(10_000),
+          unit_cost: z
+            .int()
+            .positive()
+            .max(100_000_000)
+            .optional()
+            .describe("What this colour and size costs to buy, in cents"),
         }),
       )
       .max(200)
       .optional()
       .describe(
-        "Starting stock for a new colour and size. A combination left out uses stock. A blank that already exists keeps its own count.",
+        "Starting stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank that already exists keeps its own count.",
       ),
   })
   .refine((b) => b.options.reduce((n, o) => n * o.values.length, 1) <= 200, {
@@ -156,7 +199,17 @@ export const GarmentBodySchema = z
     params: { code: "OUT_OF_RANGE" },
   })
   .superRefine((b, ctx) => {
-    if (!b.counts) return;
+    if (!b.counts) {
+      if (b.unit_cost == null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["unit_cost"],
+          message: "Each colour and size needs a purchased price",
+          params: { code: "REQUIRED" },
+        });
+      }
+      return;
+    }
     const allowed = new Set(
       combinations(b.options.map((o) => o.values)).map((c) => c.join("|")),
     );
@@ -177,11 +230,28 @@ export const GarmentBodySchema = z
       }
       seen.add(key);
     });
+    const priced = new Map(
+      (b.counts ?? []).map((count) => [
+        count.values.join("|"),
+        count.unit_cost,
+      ]),
+    );
+    for (const combo of combinations(b.options.map((o) => o.values))) {
+      if (priced.get(combo.join("|")) == null && b.unit_cost == null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["unit_cost"],
+          message: "Each colour and size needs a purchased price",
+          params: { code: "REQUIRED" },
+        });
+        break;
+      }
+    }
   })
   .meta({
     id: "GarmentBody",
     description:
-      'A garment and its options: one blank is made per combination, named "Garment, Black, M". A blank of that name already joins the garment and keeps its stock. counts sets the starting stock of each new combination.',
+      'A garment and its options: one blank is made per combination, named "Garment, Black, M". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank of that name already joins the garment and keeps its stock. counts sets the starting stock and price of each combination.',
   });
 export type GarmentBody = z.infer<typeof GarmentBodySchema>;
 

@@ -31,7 +31,7 @@ import { useAdminGarments } from "../queries";
 
 /**
  * Makes a product's variants from a garment: one per colour and size, each
- * on its blank, with the blank's price unless another is given.
+ * on its blank, at the selling price given here.
  */
 export function GenerateVariantsDialog({
   productId,
@@ -91,14 +91,10 @@ export function GenerateVariantsDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!chosen) return;
-    let selling_price: number | undefined;
-    if (price.trim() !== "") {
-      const cents = toCents(price);
-      if (!cents || cents <= 0) {
-        setError("Give a price like 25.00, or leave it empty.");
-        return;
-      }
-      selling_price = cents;
+    const selling_price = toCents(price);
+    if (!selling_price || selling_price <= 0) {
+      setError("Give the selling price, like 25.00.");
+      return;
     }
     generate.mutate(
       { garment: chosen, selling_price },
@@ -168,7 +164,7 @@ export function GenerateVariantsDialog({
                   htmlFor="generate-price"
                   className="eyebrow !text-foreground"
                 >
-                  Price (optional)
+                  Selling price
                 </FieldLabel>
                 <Input
                   id="generate-price"
@@ -178,7 +174,7 @@ export function GenerateVariantsDialog({
                     setPrice(e.target.value.replace(/[^\d.,]/g, ""));
                     setError(null);
                   }}
-                  placeholder="Each blank's own price"
+                  placeholder="25.00"
                   className="h-10"
                 />
               </Field>

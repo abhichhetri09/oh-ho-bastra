@@ -149,6 +149,7 @@ export function ProductView({
                 </m.div>
               </AnimatePresence>
             </div>
+            <p className="text-xs text-muted-foreground">Includes 25% VAT</p>
             {product.rating_count > 0 && (
               <a
                 href="#reviews"

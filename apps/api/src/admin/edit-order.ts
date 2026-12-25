@@ -16,6 +16,7 @@ import {
   updateOrderAfterEdit,
   updateOrderDetails,
   updateOrderItem,
+  variantBlankCosts,
   type Order,
   type OrderItem,
 } from "../db/gen";
@@ -211,6 +212,15 @@ async function rewriteItems(
 
   const keep = saved.flatMap((line) => (line.id ? [line.id] : []));
   await deleteOrderItemsExcept(tx, { order_id: orderId, keep });
+  const added = saved.filter((line) => !line.id).map((line) => line.variant_id);
+  const costs = new Map(
+    added.length === 0
+      ? []
+      : (await variantBlankCosts(tx, added)).map((row) => [
+          row.id,
+          row.unit_cost,
+        ]),
+  );
   for (const line of saved) {
     if (line.id) {
       await updateOrderItem(tx, {
@@ -240,6 +250,7 @@ async function rewriteItems(
         unit_price: line.unit_price,
         quantity: line.quantity,
         line_total: line.line_total,
+        blank_unit_cost: costs.get(line.variant_id) ?? null,
       });
     }
   }

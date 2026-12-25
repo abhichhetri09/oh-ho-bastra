@@ -23,6 +23,7 @@ beforeEach(async () => {
     name: "Black tee",
     stock: 10,
     price: null,
+    unit_cost: null,
     garment: null,
     options: null,
   }))!.id;
@@ -309,11 +310,58 @@ describe("GET /admin/products", () => {
       total_stock: 6,
       variant_count: 2,
     });
+    expect(res.body.data[0]).toMatchObject({
+      blank_names: "",
+      blank_stock: null,
+      unlinked: true,
+    });
     expect(res.body.data[1]).toMatchObject({
       category_name: null,
       default_price: null,
       total_stock: 0,
       variant_count: 0,
+      blank_names: "",
+      blank_stock: null,
+      unlinked: true,
+    });
+  });
+
+  it("filters products by blank stock and missing links", async () => {
+    const low = await makeProduct({ name: "Low Tee" });
+    const okProduct = await makeProduct({ name: "Stocked Tee" });
+    const loose = await makeProduct({ name: "Loose Tee" });
+    const lowBlank = await db.query(
+      `INSERT INTO blanks (name, stock) VALUES ('Low blank', 2) RETURNING id`,
+    );
+    const fullBlank = await db.query(
+      `INSERT INTO blanks (name, stock) VALUES ('Full blank', 8) RETURNING id`,
+    );
+    await makeVariant(low.id, {
+      blank_id: (lowBlank.rows[0] as { id: string }).id,
+      is_default: true,
+    });
+    await makeVariant(okProduct.id, {
+      blank_id: (fullBlank.rows[0] as { id: string }).id,
+      is_default: true,
+    });
+    await makeVariant(loose.id, { is_default: true });
+
+    const get = (q: string) =>
+      http().get(`/api/v1/admin/products?${q}`).set("Cookie", admin);
+    expect(
+      (await get("blank=low")).body.data.map((r: Product) => r.name),
+    ).toEqual(["Low Tee"]);
+    expect(
+      (await get("blank=unlinked")).body.data.map((r: Product) => r.name),
+    ).toEqual(["Loose Tee"]);
+    expect((await get("blank=low")).body.data[0]).toMatchObject({
+      blank_names: "Low blank",
+      blank_stock: 2,
+      unlinked: false,
+    });
+    expect((await get("blank=nope")).body).toMatchObject({
+      success: false,
+      code: "INVALID_QUERY_PARAMETER",
     });
   });
 

@@ -88,6 +88,10 @@ export function registerProductPaths() {
         category: z.string().optional().openapi({
           description: "Category slug; includes its subcategories",
         }),
+        blank: z.enum(["low", "unlinked"]).optional().openapi({
+          description:
+            "low: a linked blank has fewer than 4 left. unlinked: a variant has no blank",
+        }),
         sort: schemas.ProductSortSchema.optional(),
         dir: schemas.SortDirSchema.optional().openapi({
           description: "Defaults to the field's natural direction",

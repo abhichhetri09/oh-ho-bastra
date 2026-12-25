@@ -4,6 +4,7 @@ import { change, parseStatsRange, rangeDays } from "@/modules/admin/lib/stats";
 describe("parseStatsRange", () => {
   test("keeps a known range", () => {
     expect(parseStatsRange("7d")).toBe("7d");
+    expect(parseStatsRange("all")).toBe("all");
     expect(parseStatsRange(["90d", "7d"])).toBe("90d");
   });
   test("falls back to 30 days", () => {

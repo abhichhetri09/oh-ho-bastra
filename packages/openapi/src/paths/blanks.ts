@@ -50,7 +50,7 @@ export function registerBlankPaths() {
     tag,
     summary: "Make a garment's blanks",
     description:
-      'One blank per combination of the options, named "Garment, Black, M", with the price. counts sets each new blank\'s starting stock; a combination left out uses stock. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.',
+      'One blank per combination of the options, named "Garment, Black, M". counts sets each colour and size\'s starting stock and purchased price; a combination left out uses stock and unit_cost. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.',
     auth: "admin",
     request: body(schemas.GarmentBodySchema),
     success: {

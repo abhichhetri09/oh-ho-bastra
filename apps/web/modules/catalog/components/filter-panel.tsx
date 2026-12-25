@@ -11,12 +11,17 @@ import {
 } from "@/components/ui/accordion";
 import { Slider } from "@/components/ui/slider";
 import { formatPriceShort } from "@/lib/money";
-import { isLightSwatch, swatchColor } from "@/lib/swatches";
+import { isLightSwatch, swatchFill } from "@/lib/swatches";
 import { cn } from "@/lib/utils";
 import { hasOption, toggleOption, type ListingFilters } from "../lib/filters";
 import { compareOptionValues, optionLabel } from "../lib/option-order";
 
-type Group = { name: string; color: boolean; values: string[] };
+type Group = {
+  name: string;
+  color: boolean;
+  values: string[];
+  hexes: Record<string, string>;
+};
 
 /** Facets grouped by option, colours first, values in shopper order. */
 function groupFacets(facets: FilterOption[]): Group[] {
@@ -26,9 +31,11 @@ function groupFacets(facets: FilterOption[]): Group[] {
       name: f.option_name,
       color: false,
       values: [],
+      hexes: {},
     };
     group.color ||= f.option_type === "color";
     group.values.push(f.option_value);
+    if (f.hex) group.hexes[f.option_value] = f.hex;
     groups.set(f.option_name, group);
   }
   return [...groups.values()]
@@ -108,6 +115,7 @@ export function FilterPanel({
                   <SwatchToggle
                     key={value}
                     value={value}
+                    hex={group.hexes[value]}
                     pressed={pressed}
                     onToggle={toggle}
                   />
@@ -157,14 +165,16 @@ export function FilterPanel({
 
 function SwatchToggle({
   value,
+  hex,
   pressed,
   onToggle,
 }: {
   value: string;
+  hex?: string;
   pressed: boolean;
   onToggle: () => void;
 }) {
-  const color = swatchColor(value);
+  const color = swatchFill(value, hex);
   return (
     <button
       type="button"

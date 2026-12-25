@@ -812,6 +812,13 @@
           },
           "option_type": {
             "$ref": "#/components/schemas/OptionType"
+          },
+          "hex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The colour list swatch, when this value has one"
           }
         },
         "required": [
@@ -1164,6 +1171,13 @@
           },
           "type": {
             "$ref": "#/components/schemas/OptionType"
+          },
+          "hex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The colour list swatch, when this value has one"
           }
         },
         "required": [
@@ -1294,6 +1308,22 @@
           "variant_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "blank_names": {
+            "type": "string",
+            "description": "Linked blank names, comma-separated; empty when none"
+          },
+          "blank_stock": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Lowest linked blank stock; null when none is linked"
+          },
+          "unlinked": {
+            "type": "boolean",
+            "description": "True when a variant has no blank, or the product has none"
           }
         },
         "required": [
@@ -1314,7 +1344,10 @@
           "category_name",
           "default_price",
           "total_stock",
-          "variant_count"
+          "variant_count",
+          "blank_names",
+          "blank_stock",
+          "unlinked"
         ],
         "description": "A row of the admin products table."
       },
@@ -2035,13 +2068,14 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 100000000,
-            "description": "Every new variant's price; omit to use each blank's own."
+            "description": "Every new variant's selling price, in cents"
           }
         },
         "required": [
-          "garment"
+          "garment",
+          "selling_price"
         ],
-        "description": "Makes one variant per blank of the garment, with the blank's options, price and stock and the product's images. Combinations the product already has are skipped."
+        "description": "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped."
       },
       "UpdateVariantBody": {
         "type": "object",
@@ -4288,13 +4322,35 @@
               "new_customers": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "purchases": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Blank stock bought in the period"
+              },
+              "cogs": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Blank cost of items sold in the period"
+              },
+              "gross_profit": {
+                "type": "integer",
+                "description": "Revenue minus COGS"
+              },
+              "gross_margin": {
+                "type": "integer",
+                "description": "(Gross profit ÷ revenue) × 100"
               }
             },
             "required": [
               "revenue",
               "orders",
               "average_order_value",
-              "new_customers"
+              "new_customers",
+              "purchases",
+              "cogs",
+              "gross_profit",
+              "gross_margin"
             ],
             "description": "The range"
           },
@@ -4317,13 +4373,35 @@
               "new_customers": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "purchases": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Blank stock bought in the period"
+              },
+              "cogs": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Blank cost of items sold in the period"
+              },
+              "gross_profit": {
+                "type": "integer",
+                "description": "Revenue minus COGS"
+              },
+              "gross_margin": {
+                "type": "integer",
+                "description": "(Gross profit ÷ revenue) × 100"
               }
             },
             "required": [
               "revenue",
               "orders",
               "average_order_value",
-              "new_customers"
+              "new_customers",
+              "purchases",
+              "cogs",
+              "gross_profit",
+              "gross_margin"
             ],
             "description": "The same number of days before it"
           },
@@ -4331,6 +4409,11 @@
             "type": "integer",
             "minimum": 0,
             "description": "Customer accounts, all time"
+          },
+          "stock_value": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Current shelf value of blanks that have a purchase cost"
           },
           "series": {
             "type": "array",
@@ -4424,6 +4507,14 @@
                 "revenue": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "cogs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "profit": {
+                  "type": "integer",
+                  "description": "Line revenue minus blank cost"
                 }
               },
               "required": [
@@ -4431,7 +4522,9 @@
                 "product_name",
                 "image",
                 "units",
-                "revenue"
+                "revenue",
+                "cogs",
+                "profit"
               ]
             },
             "description": "Best sellers by revenue in the range (5 at most)"
@@ -4457,7 +4550,7 @@
               "out_of_stock": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "Active variants with none left"
+                "description": "Blanks with fewer than 4 left, plus unlinked variants under 4"
               }
             },
             "required": [
@@ -4509,7 +4602,7 @@
                 "garment"
               ]
             },
-            "description": "Active variants with 5 or fewer left, lowest first (10 at most)"
+            "description": "Active variants with fewer than 4 left, lowest first (10 at most)"
           },
           "recent_orders": {
             "type": "array",
@@ -4547,6 +4640,14 @@
                     "null"
                   ],
                   "format": "date-time"
+                },
+                "cogs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "profit": {
+                  "type": "integer",
+                  "description": "Order total minus blank cost"
                 }
               },
               "required": [
@@ -4557,7 +4658,9 @@
                 "currency",
                 "email",
                 "created_at",
-                "paid_at"
+                "paid_at",
+                "cogs",
+                "profit"
               ]
             }
           },
@@ -4615,6 +4718,7 @@
           "current",
           "previous",
           "customers",
+          "stock_value",
           "series",
           "orders_by_status",
           "top_products",
@@ -4629,9 +4733,10 @@
         "enum": [
           "7d",
           "30d",
-          "90d"
+          "90d",
+          "all"
         ],
-        "description": "Days ending today (UTC)"
+        "description": "Days ending today (UTC), or all time"
       },
       "ReviewStatus": {
         "type": "string",
@@ -4847,7 +4952,7 @@
           "out_of_stock": {
             "type": "integer",
             "minimum": 0,
-            "description": "Active variants of active products with none left"
+            "description": "Blanks with fewer than 4 left, plus unlinked variants under 4"
           }
         },
         "required": [
@@ -5031,7 +5136,7 @@
           "low",
           "in"
         ],
-        "description": "None, 1 to 5, or more than 5"
+        "description": "None, 1 to 3, or more than 3"
       },
       "InventorySort": {
         "type": "string",
@@ -6964,6 +7069,11 @@
             "type": "integer",
             "minimum": 0
           },
+          "received": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Pieces ever added to this blank. Remaining stock plus units sold or still held by an order"
+          },
           "garment": {
             "type": [
               "string",
@@ -6986,6 +7096,19 @@
             "minimum": 0,
             "description": "The usual price of a print on it"
           },
+          "unit_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "What one piece costs to buy now, in cents. Not the product's selling price"
+          },
+          "spent": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -6998,18 +7121,27 @@
             "type": "integer",
             "minimum": 0,
             "description": "Variants drawing on it"
+          },
+          "sold": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Pieces sold from this blank: paid orders, minus shortfalls and restocked refunds"
           }
         },
         "required": [
           "id",
           "name",
           "stock",
+          "received",
           "garment",
           "options",
           "price",
+          "unit_cost",
+          "spent",
           "created_at",
           "updated_at",
-          "variant_count"
+          "variant_count",
+          "sold"
         ]
       },
       "GarmentListResponse": {
@@ -7094,6 +7226,11 @@
             "type": "integer",
             "minimum": 0
           },
+          "received": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Pieces ever added to this blank. Remaining stock plus units sold or still held by an order"
+          },
           "garment": {
             "type": [
               "string",
@@ -7116,6 +7253,19 @@
             "minimum": 0,
             "description": "The usual price of a print on it"
           },
+          "unit_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "What one piece costs to buy now, in cents. Not the product's selling price"
+          },
+          "spent": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -7129,9 +7279,12 @@
           "id",
           "name",
           "stock",
+          "received",
           "garment",
           "options",
           "price",
+          "unit_cost",
+          "spent",
           "created_at",
           "updated_at"
         ],
@@ -7182,11 +7335,11 @@
             "minItems": 1,
             "maxItems": 3
           },
-          "price": {
+          "unit_cost": {
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 100000000,
-            "description": "In cents"
+            "description": "What one piece costs to buy, in cents, when a colour and size does not name its own"
           },
           "stock": {
             "type": "integer",
@@ -7214,6 +7367,12 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 10000
+                },
+                "unit_cost": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 100000000,
+                  "description": "What this colour and size costs to buy, in cents"
                 }
               },
               "required": [
@@ -7222,16 +7381,15 @@
               ]
             },
             "maxItems": 200,
-            "description": "Starting stock for a new colour and size. A combination left out uses stock. A blank that already exists keeps its own count."
+            "description": "Starting stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank that already exists keeps its own count."
           }
         },
         "required": [
           "garment",
           "options",
-          "price",
           "stock"
         ],
-        "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". A blank of that name already joins the garment and keeps its stock. counts sets the starting stock of each new combination."
+        "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank of that name already joins the garment and keeps its stock. counts sets the starting stock and price of each combination."
       },
       "BlankResponse": {
         "type": "object",
@@ -7276,6 +7434,15 @@
             "exclusiveMinimum": 0,
             "maximum": 100000000,
             "description": "The usual price of a print on it, in cents; null for none"
+          },
+          "unit_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 100000000,
+            "description": "What one piece costs to buy, in cents. Left out, the saved cost stays"
           },
           "garment": {
             "type": [
@@ -9742,6 +9909,20 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "unlinked"
+              ],
+              "description": "low: a linked blank has fewer than 4 left. unlinked: a variant has no blank"
+            },
+            "required": false,
+            "description": "low: a linked blank has fewer than 4 left. unlinked: a variant has no blank",
+            "name": "blank",
+            "in": "query"
+          },
+          {
+            "schema": {
               "$ref": "#/components/schemas/ProductSort"
             },
             "required": false,
@@ -10547,7 +10728,7 @@
           "Variants"
         ],
         "summary": "Make variants from a garment",
-        "description": "One variant per blank of the garment, with the blank's options, price (or selling_price) and stock and the product's images. Combinations the product has are skipped; without a default, the first made becomes it.",
+        "description": "One variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it.",
         "security": [
           {
             "accessTokenCookie": []
@@ -10586,7 +10767,7 @@
             }
           },
           "400": {
-            "description": "Invalid id or body, or a blank has no price and none was given (INVALID_PRODUCT_ID, VALIDATION_FAILED)",
+            "description": "Invalid id or body, or no selling price (INVALID_PRODUCT_ID, VALIDATION_FAILED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13672,7 +13853,7 @@
           "Admin"
         ],
         "summary": "Dashboard figures",
-        "description": "For a range of days ending today (UTC): sales (paid, shipped and delivered orders, by payment date) and sign-ups against the period before, sales by day and best sellers. Also orders by status, what needs attention, low stock, and the latest orders and reviews.",
+        "description": "For a range of days ending today (UTC), or all time: sales (paid, shipped and delivered orders, by payment date), purchases, COGS and profit against the period before, sales by day and best sellers. Also orders by status, what needs attention, low stock, and the latest orders and reviews.",
         "security": [
           {
             "accessTokenCookie": []
@@ -13685,7 +13866,8 @@
               "enum": [
                 "7d",
                 "30d",
-                "90d"
+                "90d",
+                "all"
               ],
               "description": "30d by default"
             },
@@ -14051,7 +14233,7 @@
               "$ref": "#/components/schemas/StockLevel"
             },
             "required": false,
-            "description": "None, 1 to 5, or more than 5",
+            "description": "None, 1 to 3, or more than 3",
             "name": "stock",
             "in": "query"
           },
@@ -17115,7 +17297,7 @@
           "Admin"
         ],
         "summary": "Make a garment's blanks",
-        "description": "One blank per combination of the options, named \"Garment, Black, M\", with the price. counts sets each new blank's starting stock; a combination left out uses stock. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.",
+        "description": "One blank per combination of the options, named \"Garment, Black, M\". counts sets each colour and size's starting stock and purchased price; a combination left out uses stock and unit_cost. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.",
         "security": [
           {
             "accessTokenCookie": []

@@ -61,7 +61,7 @@ const tabs: {
     count: (c) => c.out_of_stock + c.low + c.in_stock,
   },
   { label: "Sold out", stock: "out", count: (c) => c.out_of_stock },
-  { label: "Low (1–5)", stock: "low", count: (c) => c.low },
+  { label: "Low (1–3)", stock: "low", count: (c) => c.low },
   { label: "In stock", stock: "in", count: (c) => c.in_stock },
 ];
 
@@ -385,6 +385,7 @@ export function InventoryTable({
                         variantId={row.variant_id}
                         stock={row.stock}
                         label={label}
+                        isDisabled={true}
                         onSaved={(stock) => patch(row.variant_id, stock)}
                       />
                     </TableCell>

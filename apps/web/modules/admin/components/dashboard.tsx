@@ -57,13 +57,16 @@ export function Dashboard({ initialRange }: { initialRange: StatsRange }) {
   }, [range]);
 
   const days = STATS_RANGES.find((r) => r.value === range)!;
-  const label = `Last ${days.label}`;
+  const label = range === "all" ? "All time" : `Last ${days.label}`;
+  const compare = range !== "all";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[0.8125rem] text-muted-foreground">
-          {label}, against the {days.label} before.
+          {compare
+            ? `${label}, against the ${days.label} before.`
+            : "All time."}
         </p>
         <div
           role="group"
@@ -78,7 +81,7 @@ export function Dashboard({ initialRange }: { initialRange: StatsRange }) {
               onClick={() => setRange(r.value)}
               className="h-8 rounded-[calc(var(--radius-control)-2px)] px-3 font-mono text-[0.6875rem] tracking-[0.1em] text-muted-foreground uppercase transition-colors hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background"
             >
-              {r.value}
+              {r.value === "all" ? "All" : r.value}
             </button>
           ))}
         </div>
@@ -103,7 +106,7 @@ export function Dashboard({ initialRange }: { initialRange: StatsRange }) {
             isPlaceholderData && "opacity-60",
           )}
         >
-          <Kpis stats={stats} period={days.label} />
+          <Kpis stats={stats} period={days.label} compare={compare} />
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <Panel title="Sales">
@@ -151,9 +154,17 @@ function QuickLink({
   );
 }
 
-function Kpis({ stats, period }: { stats: AdminStats; period: string }) {
+function Kpis({
+  stats,
+  period,
+  compare,
+}: {
+  stats: AdminStats;
+  period: string;
+  compare: boolean;
+}) {
   const { current, previous } = stats;
-  const kpis = [
+  const sales = [
     {
       label: "Revenue",
       value: formatPrice(current.revenue),
@@ -176,21 +187,68 @@ function Kpis({ stats, period }: { stats: AdminStats; period: string }) {
       hint: `${count.format(stats.customers)} in all`,
     },
   ];
+  const money = [
+    {
+      label: "Total purchases",
+      value: formatPrice(current.purchases),
+      change: change(current.purchases, previous.purchases),
+      hint: `${formatPrice(stats.stock_value)} on the shelf`,
+    },
+    {
+      label: "COGS",
+      value: formatPrice(current.cogs),
+      change: change(current.cogs, previous.cogs),
+    },
+    {
+      label: "Gross profit",
+      value: formatPrice(current.gross_profit),
+      change: change(current.gross_profit, previous.gross_profit),
+    },
+    {
+      label: "Gross margin",
+      value: `${current.gross_margin}%`,
+      change: change(current.gross_margin, previous.gross_margin),
+    },
+  ];
 
+  return (
+    <div className="space-y-px">
+      <KpiRow kpis={sales} period={period} compare={compare} />
+      <KpiRow kpis={money} period={period} compare={compare} offset={4} />
+    </div>
+  );
+}
+
+function KpiRow({
+  kpis,
+  period,
+  compare,
+  offset = 0,
+}: {
+  kpis: {
+    label: string;
+    value: string;
+    change: Change;
+    hint?: string;
+  }[];
+  period: string;
+  compare: boolean;
+  offset?: number;
+}) {
   return (
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border xl:grid-cols-4">
       {kpis.map((kpi, i) => (
         <div
           key={kpi.label}
           className="animate-rise bg-card p-5 sm:p-6"
-          style={{ "--i": i } as React.CSSProperties}
+          style={{ "--i": i + offset } as React.CSSProperties}
         >
           <p className="eyebrow">{kpi.label}</p>
           <p className="mt-4 truncate font-serif text-3xl tabular-nums sm:text-4xl">
             {kpi.value}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <ChangeChip change={kpi.change} period={period} />
+            {compare && <ChangeChip change={kpi.change} period={period} />}
             {kpi.hint && <span>{kpi.hint}</span>}
           </div>
         </div>
@@ -257,9 +315,9 @@ function NeedsAttention({
     },
     {
       icon: PackageIcon,
-      label: "Variants sold out",
+      label: "Out of stock (< 4)",
       value: attention.out_of_stock,
-      href: "/admin/inventory?stock=out",
+      href: "/admin/blanks?stock=low",
     },
   ];
   const clear = rows.every((r) => r.value === 0);
@@ -374,6 +432,9 @@ function TopProducts({
                     {count.format(p.units)} sold
                   </span>
                 </div>
+                <p className="mt-1 font-mono text-[0.625rem] text-muted-foreground tabular-nums">
+                  Profit: {formatPrice(p.profit)}
+                </p>
               </div>
             </li>
           ))}
@@ -524,15 +585,24 @@ function RecentOrders({ orders }: { orders: AdminStats["recent_orders"] }) {
         <p className="p-5 text-sm text-muted-foreground">No orders yet.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-[0.8125rem]">
+          <table className="w-full min-w-[44rem] text-[0.8125rem]">
             <thead>
               <tr className="border-b border-border text-left">
-                {["Order", "Customer", "Status", "Placed", "Total"].map((h) => (
+                {[
+                  "Order",
+                  "Customer",
+                  "Status",
+                  "Placed",
+                  "Total",
+                  "Blank cost",
+                  "Profit",
+                ].map((h) => (
                   <th
                     key={h}
                     className={cn(
                       "h-10 px-5 font-mono text-[0.625rem] font-normal tracking-[0.14em] text-muted-foreground uppercase",
-                      h === "Total" && "text-right",
+                      (h === "Total" || h === "Blank cost" || h === "Profit") &&
+                        "text-right",
                     )}
                   >
                     {h}
@@ -568,6 +638,12 @@ function RecentOrders({ orders }: { orders: AdminStats["recent_orders"] }) {
                   <td className="px-5 text-right tabular-nums">
                     {formatPrice(order.total)}
                   </td>
+                  <td className="px-5 text-right tabular-nums text-muted-foreground">
+                    {formatPrice(order.cogs)}
+                  </td>
+                  <td className="px-5 text-right tabular-nums">
+                    {formatPrice(order.profit)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -586,12 +662,12 @@ function LowStock({ items }: { items: AdminStats["low_stock"] }) {
   return (
     <Panel
       title="Low stock"
-      hint="5 or fewer"
+      hint="Under 4"
       className="md:col-span-2 xl:col-span-1"
     >
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Every active variant has more than 5 in stock.
+          Every active variant has 4 or more in stock.
         </p>
       ) : (
         <ul className="-my-2 divide-y divide-border">
@@ -652,7 +728,7 @@ function DashboardSkeleton() {
       aria-label="Loading the dashboard"
     >
       <div className="grid grid-cols-2 gap-px xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
+        {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="h-36 rounded-panel" />
         ))}
       </div>

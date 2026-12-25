@@ -232,6 +232,10 @@ export function render(
         ? "Free"
         : formatMoney(order.shipping, order.currency),
     total: formatMoney(order.total, order.currency),
+    vat: formatMoney(
+      Math.round(((order.total + order.credit) * 25) / 125),
+      order.currency,
+    ),
     tracking:
       kind === "order_shipped" && order.tracking_number !== null
         ? order.tracking_number

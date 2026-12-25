@@ -248,6 +248,10 @@ export type FilterOption = {
     option_name: string;
     option_value: string;
     option_type: OptionType;
+    /**
+     * The colour list swatch, when this value has one
+     */
+    hex?: string | null;
 };
 
 /**
@@ -378,6 +382,10 @@ export type VariantOption = {
     name: string;
     value: string;
     type: OptionType;
+    /**
+     * The colour list swatch, when this value has one
+     */
+    hex?: string | null;
 };
 
 export type AdminProductListResponse = {
@@ -424,6 +432,18 @@ export type AdminProduct = {
      */
     total_stock: number;
     variant_count: number;
+    /**
+     * Linked blank names, comma-separated; empty when none
+     */
+    blank_names: string;
+    /**
+     * Lowest linked blank stock; null when none is linked
+     */
+    blank_stock: number | null;
+    /**
+     * True when a variant has no blank, or the product has none
+     */
+    unlinked: boolean;
 };
 
 /**
@@ -654,14 +674,14 @@ export type GenerateVariantsResponse = {
 };
 
 /**
- * Makes one variant per blank of the garment, with the blank's options, price and stock and the product's images. Combinations the product already has are skipped.
+ * Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped.
  */
 export type GenerateVariantsBody = {
     garment: string;
     /**
-     * Every new variant's price; omit to use each blank's own.
+     * Every new variant's selling price, in cents
      */
-    selling_price?: number;
+    selling_price: number;
 };
 
 /**
@@ -1499,6 +1519,22 @@ export type AdminStats = {
         orders: number;
         average_order_value: number;
         new_customers: number;
+        /**
+         * Blank stock bought in the period
+         */
+        purchases: number;
+        /**
+         * Blank cost of items sold in the period
+         */
+        cogs: number;
+        /**
+         * Revenue minus COGS
+         */
+        gross_profit: number;
+        /**
+         * (Gross profit ÷ revenue) × 100
+         */
+        gross_margin: number;
     };
     /**
      * The same number of days before it
@@ -1511,11 +1547,31 @@ export type AdminStats = {
         orders: number;
         average_order_value: number;
         new_customers: number;
+        /**
+         * Blank stock bought in the period
+         */
+        purchases: number;
+        /**
+         * Blank cost of items sold in the period
+         */
+        cogs: number;
+        /**
+         * Revenue minus COGS
+         */
+        gross_profit: number;
+        /**
+         * (Gross profit ÷ revenue) × 100
+         */
+        gross_margin: number;
     };
     /**
      * Customer accounts, all time
      */
     customers: number;
+    /**
+     * Current shelf value of blanks that have a purchase cost
+     */
+    stock_value: number;
     /**
      * Every day of the range (UTC), oldest first
      */
@@ -1548,6 +1604,11 @@ export type AdminStats = {
         image: string;
         units: number;
         revenue: number;
+        cogs: number;
+        /**
+         * Line revenue minus blank cost
+         */
+        profit: number;
     }>;
     needs_attention: {
         /**
@@ -1563,12 +1624,12 @@ export type AdminStats = {
          */
         failed_emails: number;
         /**
-         * Active variants with none left
+         * Blanks with fewer than 4 left, plus unlinked variants under 4
          */
         out_of_stock: number;
     };
     /**
-     * Active variants with 5 or fewer left, lowest first (10 at most)
+     * Active variants with fewer than 4 left, lowest first (10 at most)
      */
     low_stock: Array<{
         product_id: string;
@@ -1587,6 +1648,11 @@ export type AdminStats = {
         email: string;
         created_at: string;
         paid_at: string | null;
+        cogs: number;
+        /**
+         * Order total minus blank cost
+         */
+        profit: number;
     }>;
     /**
      * The 5 latest, hidden ones too
@@ -1604,9 +1670,9 @@ export type AdminStats = {
 };
 
 /**
- * Days ending today (UTC)
+ * Days ending today (UTC), or all time
  */
-export type StatsRange = '7d' | '30d' | '90d';
+export type StatsRange = '7d' | '30d' | '90d' | 'all';
 
 export type ReviewStatus = 'published' | 'hidden';
 
@@ -1689,7 +1755,7 @@ export type AdminCounts = {
     oversold: number;
     failed_emails: number;
     /**
-     * Active variants of active products with none left
+     * Blanks with fewer than 4 left, plus unlinked variants under 4
      */
     out_of_stock: number;
 };
@@ -1743,7 +1809,7 @@ export type AdminInventoryRow = {
 };
 
 /**
- * None, 1 to 5, or more than 5
+ * None, 1 to 3, or more than 3
  */
 export type StockLevel = 'out' | 'low' | 'in';
 
@@ -2433,6 +2499,10 @@ export type AdminBlank = {
     name: string;
     stock: number;
     /**
+     * Pieces ever added to this blank. Remaining stock plus units sold or still held by an order
+     */
+    received: number;
+    /**
      * The garment it is one colour and size of, if any
      */
     garment: string | null;
@@ -2444,12 +2514,24 @@ export type AdminBlank = {
      * The usual price of a print on it
      */
     price: number | null;
+    /**
+     * What one piece costs to buy now, in cents. Not the product's selling price
+     */
+    unit_cost: number | null;
+    /**
+     * Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it
+     */
+    spent: number;
     created_at: string;
     updated_at: string;
     /**
      * Variants drawing on it
      */
     variant_count: number;
+    /**
+     * Pieces sold from this blank: paid orders, minus shortfalls and restocked refunds
+     */
+    sold: number;
 };
 
 export type GarmentListResponse = {
@@ -2483,6 +2565,10 @@ export type Blank = {
     name: string;
     stock: number;
     /**
+     * Pieces ever added to this blank. Remaining stock plus units sold or still held by an order
+     */
+    received: number;
+    /**
      * The garment it is one colour and size of, if any
      */
     garment: string | null;
@@ -2494,12 +2580,20 @@ export type Blank = {
      * The usual price of a print on it
      */
     price: number | null;
+    /**
+     * What one piece costs to buy now, in cents. Not the product's selling price
+     */
+    unit_cost: number | null;
+    /**
+     * Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it
+     */
+    spent: number;
     created_at: string;
     updated_at: string;
 };
 
 /**
- * A garment and its options: one blank is made per combination, named "Garment, Black, M". A blank of that name already joins the garment and keeps its stock. counts sets the starting stock of each new combination.
+ * A garment and its options: one blank is made per combination, named "Garment, Black, M". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank of that name already joins the garment and keeps its stock. counts sets the starting stock and price of each combination.
  */
 export type GarmentBody = {
     garment: string;
@@ -2509,15 +2603,15 @@ export type GarmentBody = {
         values: Array<string>;
     }>;
     /**
-     * In cents
+     * What one piece costs to buy, in cents, when a colour and size does not name its own
      */
-    price: number;
+    unit_cost?: number;
     /**
      * The count a new blank starts with when counts does not name it
      */
     stock: number;
     /**
-     * Starting stock for a new colour and size. A combination left out uses stock. A blank that already exists keeps its own count.
+     * Starting stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank that already exists keeps its own count.
      */
     counts?: Array<{
         /**
@@ -2525,6 +2619,10 @@ export type GarmentBody = {
          */
         values: Array<string>;
         stock: number;
+        /**
+         * What this colour and size costs to buy, in cents
+         */
+        unit_cost?: number;
     }>;
 };
 
@@ -2544,6 +2642,10 @@ export type BlankBody = {
      * The usual price of a print on it, in cents; null for none
      */
     price?: number | null;
+    /**
+     * What one piece costs to buy, in cents. Left out, the saved cost stays
+     */
+    unit_cost?: number | null;
     /**
      * The garment it is one colour and size of. On create, its own name when left out
      */
@@ -3655,6 +3757,10 @@ export type AdminListProductsData = {
          */
         category?: string;
         /**
+         * low: a linked blank has fewer than 4 left. unlinked: a variant has no blank
+         */
+        blank?: 'low' | 'unlinked';
+        /**
          * created by default
          */
         sort?: ProductSort;
@@ -4049,7 +4155,7 @@ export type AdminGenerateVariantsData = {
 
 export type AdminGenerateVariantsErrors = {
     /**
-     * Invalid id or body, or a blank has no price and none was given (INVALID_PRODUCT_ID, VALIDATION_FAILED)
+     * Invalid id or body, or no selling price (INVALID_PRODUCT_ID, VALIDATION_FAILED)
      */
     400: ApiError;
     /**
@@ -5602,7 +5708,7 @@ export type AdminGetStatsData = {
         /**
          * 30d by default
          */
-        range?: '7d' | '30d' | '90d';
+        range?: '7d' | '30d' | '90d' | 'all';
     };
     url: '/api/v1/admin/stats';
 };
@@ -5763,7 +5869,7 @@ export type AdminListInventoryData = {
          */
         category?: string;
         /**
-         * None, 1 to 5, or more than 5
+         * None, 1 to 3, or more than 3
          */
         stock?: StockLevel;
         hidden?: boolean;

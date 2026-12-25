@@ -35,6 +35,7 @@ async function twoPrints(stock: number) {
     name: `Tee Black M ${Math.random()}`,
     stock,
     price: null,
+    unit_cost: null,
     garment: null,
     options: null,
   }))!;
@@ -182,6 +183,9 @@ describe("admin blanks API", () => {
     expect(await stockOf(db, v.id)).toBe(12);
 
     const list = await http().get("/api/v1/admin/blanks").set("Cookie", admin);
+    expect(list.body.data.find((b: { id: string }) => b.id === id).sold).toBe(
+      0,
+    );
     expect(
       list.body.data.find((b: { id: string }) => b.id === id).variant_count,
     ).toBe(1);
@@ -252,6 +256,114 @@ describe("admin blanks API", () => {
       .send({ name, stock: 1, price: 1200 });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ garment: name, options: [] });
+  });
+
+  it("keeps total stock when the count goes down, and adds when it goes up", async () => {
+    const created = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({ name: `Received ${Math.random()}`.slice(0, 40), stock: 6 });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ stock: 6, received: 6 });
+    const id = created.body.data.id as string;
+
+    const lowered = await http()
+      .put(`/api/v1/admin/blanks/${id}`)
+      .set("Cookie", admin)
+      .send({ name: created.body.data.name, stock: 2 });
+    expect(lowered.status).toBe(200);
+    expect(lowered.body.data).toMatchObject({ stock: 2, received: 6 });
+
+    const raised = await http()
+      .put(`/api/v1/admin/blanks/${id}`)
+      .set("Cookie", admin)
+      .send({ name: created.body.data.name, stock: 9 });
+    expect(raised.status).toBe(200);
+    expect(raised.body.data).toMatchObject({ stock: 9, received: 13 });
+  });
+
+  it("counts sold pieces from paid orders, not from stock that only left the shelf", async () => {
+    const { blank, a } = await twoPrints(10);
+    const listed = async () => {
+      const list = await http()
+        .get("/api/v1/admin/blanks")
+        .set("Cookie", admin);
+      return list.body.data.find((b: { id: string }) => b.id === blank.id) as {
+        sold: number;
+        stock: number;
+      };
+    };
+
+    await addToCart(db, user.id, a.id, 2);
+    const { order_number } = await service.start(user.id, {
+      address: ADDRESS,
+    });
+    expect(await blankStock(blank.id)).toBe(8);
+    expect((await listed()).sold).toBe(0);
+
+    const session = await db.query(
+      "SELECT stripe_session_id FROM orders WHERE number = $1",
+      [order_number],
+    );
+    payments.pay(session.rows[0].stripe_session_id);
+    await service.reconcile(session.rows[0].stripe_session_id);
+    expect(await listed()).toMatchObject({ sold: 2, stock: 8 });
+
+    const lowered = await http()
+      .put(`/api/v1/admin/blanks/${blank.id}`)
+      .set("Cookie", admin)
+      .send({ name: blank.name, stock: 5 });
+    expect(lowered.status).toBe(200);
+    expect(await listed()).toMatchObject({ sold: 2, stock: 5 });
+  });
+
+  it("keeps spend from purchase history when the cost changes", async () => {
+    const created = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({
+        name: `Cost ${Math.random()}`.slice(0, 40),
+        stock: 5,
+        unit_cost: 1000,
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      stock: 5,
+      received: 5,
+      unit_cost: 1000,
+      spent: 5000,
+    });
+    const id = created.body.data.id as string;
+
+    const dearer = await http()
+      .put(`/api/v1/admin/blanks/${id}`)
+      .set("Cookie", admin)
+      .send({
+        name: created.body.data.name,
+        stock: 5,
+        unit_cost: 1200,
+      });
+    expect(dearer.status).toBe(200);
+    expect(dearer.body.data).toMatchObject({
+      unit_cost: 1200,
+      spent: 5000,
+    });
+
+    const restocked = await http()
+      .put(`/api/v1/admin/blanks/${id}`)
+      .set("Cookie", admin)
+      .send({
+        name: created.body.data.name,
+        stock: 8,
+        unit_cost: 1200,
+      });
+    expect(restocked.status).toBe(200);
+    expect(restocked.body.data).toMatchObject({
+      stock: 8,
+      received: 8,
+      unit_cost: 1200,
+      spent: 8600,
+    });
   });
 
   it("refuses a blank without options joining a garment with others", async () => {

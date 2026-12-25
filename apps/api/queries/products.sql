@@ -45,7 +45,28 @@ SELECT COUNT(*)
 FROM products p
 WHERE (sqlc.narg(name_pattern)::text IS NULL OR p.name ILIKE sqlc.narg(name_pattern)::text)
 AND (sqlc.narg(active)::bool IS NULL OR p.is_active = sqlc.narg(active)::bool)
-AND (sqlc.narg(category_slug)::text IS NULL OR p.category_id IN (SELECT id FROM subtree));
+AND (sqlc.narg(category_slug)::text IS NULL OR p.category_id IN (SELECT id FROM subtree))
+AND (
+    sqlc.narg(blank_filter)::text IS NULL
+    OR (
+        sqlc.narg(blank_filter)::text = 'unlinked'
+        AND (
+            NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id)
+            OR EXISTS (
+                SELECT 1 FROM product_variants v
+                WHERE v.product_id = p.id AND v.blank_id IS NULL
+            )
+        )
+    )
+    OR (
+        sqlc.narg(blank_filter)::text = 'low'
+        AND EXISTS (
+            SELECT 1 FROM product_variants v
+            JOIN blanks b ON b.id = v.blank_id
+            WHERE v.product_id = p.id AND b.stock < 4
+        )
+    )
+);
 
 -- name: AdminProductsList :many
 WITH RECURSIVE subtree AS (
@@ -58,7 +79,13 @@ SELECT
     c.name AS category_name,
     dv.selling_price AS default_price,
     COALESCE(vs.total_stock, 0)::int AS total_stock,
-    COALESCE(vs.variant_count, 0)::int AS variant_count
+    COALESCE(vs.variant_count, 0)::int AS variant_count,
+    COALESCE(bl.blank_names, '')::text AS blank_names,
+    bl.blank_stock,
+    (
+        COALESCE(vs.variant_count, 0) = 0
+        OR COALESCE(bl.unlinked, FALSE)
+    )::bool AS unlinked
 FROM products p
 LEFT JOIN categories c ON p.category_id = c.id
 LEFT JOIN product_variants dv ON dv.product_id = p.id AND dv.is_default
@@ -67,9 +94,36 @@ LEFT JOIN LATERAL (
     FROM product_variants v
     WHERE v.product_id = p.id
 ) vs ON TRUE
+LEFT JOIN LATERAL (
+    SELECT
+        string_agg(DISTINCT b.name, ', ' ORDER BY b.name) AS blank_names,
+        MIN(b.stock)::int AS blank_stock,
+        BOOL_OR(v.blank_id IS NULL) AS unlinked
+    FROM product_variants v
+    LEFT JOIN blanks b ON b.id = v.blank_id
+    WHERE v.product_id = p.id
+) bl ON TRUE
 WHERE (sqlc.narg(name_pattern)::text IS NULL OR p.name ILIKE sqlc.narg(name_pattern)::text)
 AND (sqlc.narg(active)::bool IS NULL OR p.is_active = sqlc.narg(active)::bool)
 AND (sqlc.narg(category_slug)::text IS NULL OR p.category_id IN (SELECT id FROM subtree))
+AND (
+    sqlc.narg(blank_filter)::text IS NULL
+    OR (
+        sqlc.narg(blank_filter)::text = 'unlinked'
+        AND (
+            COALESCE(vs.variant_count, 0) = 0
+            OR COALESCE(bl.unlinked, FALSE)
+        )
+    )
+    OR (
+        sqlc.narg(blank_filter)::text = 'low'
+        AND EXISTS (
+            SELECT 1 FROM product_variants v
+            JOIN blanks b ON b.id = v.blank_id
+            WHERE v.product_id = p.id AND b.stock < 4
+        )
+    )
+)
 -- Sorted by sort (name, price, stock, updated or created) and dir.
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'name' AND sqlc.arg(dir)::text = 'asc' THEN p.name END ASC,
@@ -166,7 +220,15 @@ WITH RECURSIVE subtree AS (
 SELECT
     po.name AS option_name,
     pov.value AS option_value,
-    MIN(po.type)::text AS option_type
+    MIN(po.type)::text AS option_type,
+    (
+        SELECT av.hex
+        FROM attribute_values av
+        JOIN attributes a ON a.id = av.attribute_id
+        WHERE a.type = 'color' AND lower(av.value) = lower(pov.value)
+        ORDER BY a.position
+        LIMIT 1
+    ) AS hex
 FROM storefront_products sp
 JOIN product_options po ON po.product_id = sp.id
 JOIN product_option_values pov ON pov.option_id = po.id
@@ -208,7 +270,21 @@ SELECT
     (
         SELECT COALESCE(
             json_agg(
-                jsonb_build_object('name', po.name, 'value', pov.value, 'type', po.type)
+                jsonb_build_object(
+                    'name', po.name,
+                    'value', pov.value,
+                    'type', po.type,
+                    'hex', (
+                        SELECT av.hex
+                        FROM attribute_values av
+                        JOIN attributes a ON a.id = av.attribute_id
+                        WHERE po.type = 'color'
+                          AND a.type = 'color'
+                          AND lower(av.value) = lower(pov.value)
+                        ORDER BY a.position
+                        LIMIT 1
+                    )
+                )
                 ORDER BY po.name
             ),
             '[]'::json

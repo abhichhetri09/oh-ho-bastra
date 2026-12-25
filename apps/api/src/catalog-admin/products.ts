@@ -247,6 +247,16 @@ export function adminProductRoutes(admin: Group, deps: Deps) {
         return;
     }
     const category = query(req, "category");
+    const blank = query(req, "blank");
+    if (blank !== "" && blank !== "low" && blank !== "unlinked") {
+      fail(
+        res,
+        400,
+        "INVALID_QUERY_PARAMETER",
+        "blank must be low or unlinked",
+      );
+      return;
+    }
     const sort = parseSort(req, res, PRODUCT_SORTS, "created");
     if (!sort) return;
 
@@ -254,6 +264,7 @@ export function adminProductRoutes(admin: Group, deps: Deps) {
       name_pattern: q ? containsPattern(q) : null,
       active,
       category_slug: category || null,
+      blank_filter: blank || null,
     };
     const total = (await countAdminProducts(db, filters))?.count ?? 0;
     if (!checkPageInRange(res, page, total, PAGE_LIMIT)) return;

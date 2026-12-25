@@ -9,7 +9,7 @@ const KEY = "admin-blanks-guide-hidden";
 const STEPS = [
   {
     title: "Add what you print on",
-    body: "A garment is the plain piece you buy in, like a tee. Tick its colours and sizes, then set how many of each you have.",
+    body: "A garment is the plain piece you buy in, like a tee. Tick its colours and sizes, then set each one's purchased price and how many you have.",
   },
   {
     title: "Keep the counts right",

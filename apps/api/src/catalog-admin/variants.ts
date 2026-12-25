@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+  addBlankReceived,
   clearOtherDefaults,
   createProductVariant,
   createVariantOptionValue,
@@ -37,6 +38,7 @@ import {
   type VariantProperty,
 } from "@repo/types";
 import { generateSku } from "../lib/text";
+import { noteBlankPurchase } from "./blank-purchases";
 import { CreateVariantBody, UpdateVariantBody } from "./schemas";
 
 // Port of internal/handlers/variant/admin (and the transactions it ran
@@ -251,11 +253,12 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
   });
 
   /**
-   * Makes one variant per blank of a garment, each with the blank's options,
-   * price (or the one given) and stock, and the product's images. The
-   * combinations the product already has are skipped, so it can be run
-   * again after the garment gains a colour. Without a default variant the
-   * first one made becomes it, so the store lists the product.
+   * Makes one variant per blank of a garment, each with the blank's options
+   * and stock, the selling price given, and the product's images. The
+   * blank's purchase cost is not used as the price. Combinations the
+   * product already has are skipped, so it can be run again after the
+   * garment gains a colour. Without a default variant the first one made
+   * becomes it, so the store lists the product.
    */
   variants.post("/generate", async (req, res) => {
     const productId = pathUuid(
@@ -281,23 +284,6 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
           throw new Reply(() =>
             fail(res, 404, "GARMENT_NOT_FOUND", "No blanks for this garment"),
           );
-        const unpriced = blanks.filter((b) => b.price === null);
-        if (body.selling_price === undefined && unpriced.length > 0)
-          throw new Reply(() =>
-            res.status(400).json({
-              success: false,
-              message: "Some blanks have no price",
-              code: "VALIDATION_FAILED",
-              errors: [
-                {
-                  code: "REQUIRED_FIELD",
-                  field: "selling_price",
-                  message: `Give a price: ${unpriced[0]!.name} has none of its own`,
-                },
-              ],
-            }),
-          );
-
         const existing = await listProductVariantKeys(tx, productId);
         const taken = new Set(existing.map((v) => v.option_combination_key));
         let needsDefault = !existing.some((v) => v.is_default);
@@ -322,7 +308,7 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
                 blank_id: blank.id,
                 images: product.images.slice(0, 5),
                 image_public_ids: product.image_public_ids.slice(0, 5),
-                selling_price: body.selling_price ?? blank.price!,
+                selling_price: body.selling_price,
                 offer_price: null,
                 offer_expires_at: null,
                 option_combination_key: key,
@@ -487,10 +473,26 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
     if (!ids) return;
     const body = parseBody(SetStockBodySchema, req, res);
     if (!body) return;
-    const variant = await setVariantStock(db, {
-      id: ids.variantId,
-      product_id: ids.productId,
-      stock: body.stock,
+    const variant = await withTx(db, async (tx) => {
+      const before = await getProductVariant(tx, {
+        id: ids.variantId,
+        product_id: ids.productId,
+      });
+      if (!before) return null;
+      // A higher count on a blank is stock added. Do this before the
+      // write, while the blank still has the old count.
+      if (before.blank_id && body.stock > before.stock) {
+        await addBlankReceived(tx, {
+          id: before.blank_id,
+          stock: body.stock,
+        });
+        await noteBlankPurchase(tx, before.blank_id, body.stock - before.stock);
+      }
+      return setVariantStock(tx, {
+        id: ids.variantId,
+        product_id: ids.productId,
+        stock: body.stock,
+      });
     });
     if (!variant) {
       fail(res, 404, "VARIANT_NOT_FOUND", "Variant not found");

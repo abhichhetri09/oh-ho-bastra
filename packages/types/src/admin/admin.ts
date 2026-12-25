@@ -24,9 +24,10 @@ export const ReviewStatusSchema = z
   .meta({ id: "ReviewStatus" });
 export type ReviewStatus = z.infer<typeof ReviewStatusSchema>;
 
-export const StatsRangeSchema = z
-  .enum(["7d", "30d", "90d"])
-  .meta({ id: "StatsRange", description: "Days ending today (UTC)" });
+export const StatsRangeSchema = z.enum(["7d", "30d", "90d", "all"]).meta({
+  id: "StatsRange",
+  description: "Days ending today (UTC), or all time",
+});
 export type StatsRange = z.infer<typeof StatsRangeSchema>;
 
 const PeriodTotalsSchema = z
@@ -35,10 +36,14 @@ const PeriodTotalsSchema = z
     orders: z.int().nonnegative(),
     average_order_value: Cents,
     new_customers: z.int().nonnegative(),
+    purchases: Cents.describe("Blank stock bought in the period"),
+    cogs: Cents.describe("Blank cost of items sold in the period"),
+    gross_profit: z.int().describe("Revenue minus COGS"),
+    gross_margin: z.int().describe("(Gross profit ÷ revenue) × 100"),
   })
   .meta({
     id: "PeriodTotals",
-    description: "Sales by payment date, and sign-ups",
+    description: "Sales by payment date, sign-ups, purchases and profit",
   });
 
 export const AdminStatsSchema = z
@@ -47,6 +52,9 @@ export const AdminStatsSchema = z
     current: PeriodTotalsSchema.describe("The range"),
     previous: PeriodTotalsSchema.describe("The same number of days before it"),
     customers: z.int().nonnegative().describe("Customer accounts, all time"),
+    stock_value: Cents.describe(
+      "Current shelf value of blanks that have a purchase cost",
+    ),
     series: z
       .array(
         z.object({
@@ -75,6 +83,8 @@ export const AdminStatsSchema = z
           image: z.string().describe("Empty when the product has none"),
           units: z.int().positive(),
           revenue: Cents,
+          cogs: Cents,
+          profit: z.int().describe("Line revenue minus blank cost"),
         }),
       )
       .describe("Best sellers by revenue in the range (5 at most)"),
@@ -88,7 +98,9 @@ export const AdminStatsSchema = z
       out_of_stock: z
         .int()
         .nonnegative()
-        .describe("Active variants with none left"),
+        .describe(
+          "Blanks with fewer than 4 left, plus unlinked variants under 4",
+        ),
     }),
     low_stock: z
       .array(
@@ -102,7 +114,7 @@ export const AdminStatsSchema = z
         }),
       )
       .describe(
-        "Active variants with 5 or fewer left, lowest first (10 at most)",
+        "Active variants with fewer than 4 left, lowest first (10 at most)",
       ),
     recent_orders: z.array(
       z.object({
@@ -114,6 +126,8 @@ export const AdminStatsSchema = z
         email: z.string(),
         created_at: Timestamp,
         paid_at: Timestamp.nullable(),
+        cogs: Cents,
+        profit: z.int().describe("Order total minus blank cost"),
       }),
     ),
     recent_reviews: z
@@ -498,7 +512,9 @@ export const AdminCountsSchema = z
     out_of_stock: z
       .int()
       .nonnegative()
-      .describe("Active variants of active products with none left"),
+      .describe(
+        "Blanks with fewer than 4 left, plus unlinked variants under 4",
+      ),
   })
   .meta({ id: "AdminCounts", description: "What's waiting on the admin" });
 export type AdminCounts = z.infer<typeof AdminCountsSchema>;
@@ -509,7 +525,7 @@ export const AdminCountsResponseSchema = successResponse(
 
 export const StockLevelSchema = z
   .enum(["out", "low", "in"])
-  .meta({ id: "StockLevel", description: "None, 1 to 5, or more than 5" });
+  .meta({ id: "StockLevel", description: "None, 1 to 3, or more than 3" });
 export type StockLevel = z.infer<typeof StockLevelSchema>;
 
 export const AdminInventoryRowSchema = z

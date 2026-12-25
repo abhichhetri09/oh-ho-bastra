@@ -41,6 +41,7 @@ import {
   adminCustomerCount,
   adminCustomerReviews,
   adminExportOrders,
+  adminFirstPaidDay,
   adminGetCustomer,
   adminGetOrder,
   adminInventory,
@@ -50,11 +51,14 @@ import {
   adminLowStock,
   adminNewCustomers,
   adminOrdersByStatus,
+  adminPeriodCogs,
+  adminPeriodPurchases,
   adminPeriodTotals,
   adminRecentOrders,
   adminRecentReviews,
   adminSalesByDay,
   adminSearchProducts,
+  adminStockValue,
   adminTopProducts,
   countAdminCustomers,
   countAdminOrders,
@@ -151,17 +155,50 @@ function must<T>(row: T | null): T {
 /** Totals are one period's sales and sign-ups. */
 async function totals(db: Queryable, p: Period) {
   const range = { from_time: p.from, to_time: p.to };
-  const [sales, customers] = await Promise.all([
+  const [sales, customers, costs, purchases] = await Promise.all([
     adminPeriodTotals(db, range),
     adminNewCustomers(db, range),
+    adminPeriodCogs(db, range),
+    adminPeriodPurchases(db, range),
   ]);
   const { revenue, orders } = must(sales);
+  const cogs = must(costs).cogs;
+  const gross_profit = revenue - cogs;
   return {
     revenue,
     orders,
     average_order_value: orders > 0 ? Math.trunc(revenue / orders) : 0,
     new_customers: must(customers).count,
+    purchases: must(purchases).purchases,
+    cogs,
+    gross_profit,
+    gross_margin: revenue > 0 ? Math.round((gross_profit * 100) / revenue) : 0,
   };
+}
+
+const ZERO_TOTALS = {
+  revenue: 0,
+  orders: 0,
+  average_order_value: 0,
+  new_customers: 0,
+  purchases: 0,
+  cogs: 0,
+  gross_profit: 0,
+  gross_margin: 0,
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Chart days for all time: from the first sale through today, 366 at most. */
+async function chartDays(db: Queryable, range: string): Promise<number> {
+  if (range !== "all") return STATS_RANGES[range] ?? 30;
+  const first = must(await adminFirstPaidDay(db)).day;
+  const start = Date.parse(`${first}T00:00:00Z`);
+  const today = Date.parse(
+    `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+  );
+  const days = Math.round((today - start) / DAY_MS) + 1;
+  return Math.min(Math.max(days, 1), 366);
 }
 
 export function adminRoutes(api: Group, deps: Deps) {
@@ -169,10 +206,11 @@ export function adminRoutes(api: Group, deps: Deps) {
   const admin = api.group("/admin", requireAuth(cfg), requireRole("admin"));
 
   /**
-   * GetStats is the dashboard for ?range= (7d, 30d or 90d; 30d by default):
-   * sales and sign-ups against the period before, sales by day, best sellers,
-   * orders by status, what needs attention, and the latest orders and reviews.
-   * Sales are paid, shipped or delivered orders, dated by payment.
+   * GetStats is the dashboard for ?range= (7d, 30d, 90d or all; 30d by
+   * default): sales, purchases and profit against the period before, sales
+   * by day, best sellers, orders by status, what needs attention, and the
+   * latest orders and reviews. Sales are paid, shipped or delivered orders,
+   * dated by payment. All time has no period before it.
    */
   admin.get("/stats", async (req, res) => {
     const range =
@@ -181,11 +219,23 @@ export function adminRoutes(api: Group, deps: Deps) {
       ? STATS_RANGES[range]
       : undefined;
     if (days === undefined) {
-      fail(res, 400, "INVALID_QUERY_PARAMETER", "range must be 7d, 30d or 90d");
+      fail(
+        res,
+        400,
+        "INVALID_QUERY_PARAMETER",
+        "range must be 7d, 30d, 90d or all",
+      );
       return;
     }
-    const { current, previous } = periods(new Date(), days);
+    const allTime = range === "all";
+    const { current, previous } = allTime
+      ? {
+          current: { from: new Date(0), to: periods(new Date(), 1).current.to },
+          previous: { from: new Date(0), to: new Date(0) },
+        }
+      : periods(new Date(), days);
     const bounds = { from_time: current.from, to_time: current.to };
+    const span = await chartDays(db, range);
     const [
       cur,
       prev,
@@ -197,17 +247,19 @@ export function adminRoutes(api: Group, deps: Deps) {
       lowStock,
       recentOrders,
       recentReviews,
+      shelf,
     ] = await Promise.all([
       totals(db, current),
-      totals(db, previous),
+      allTime ? Promise.resolve(ZERO_TOTALS) : totals(db, previous),
       adminCustomerCount(db),
-      adminSalesByDay(db, days),
+      adminSalesByDay(db, span),
       adminOrdersByStatus(db),
       adminTopProducts(db, bounds),
       adminAttention(db),
       adminLowStock(db, LOW_STOCK_THRESHOLD),
       adminRecentOrders(db),
       adminRecentReviews(db),
+      adminStockValue(db),
     ]);
     ok(res, 200, "Stats fetched", {
       range,
@@ -216,11 +268,18 @@ export function adminRoutes(api: Group, deps: Deps) {
       customers: must(customers).count,
       series,
       orders_by_status: statusCounts(byStatus),
-      top_products: topProducts,
+      top_products: topProducts.map((p) => ({
+        ...p,
+        profit: p.revenue - p.cogs,
+      })),
       needs_attention: must(attention),
       low_stock: lowStock,
-      recent_orders: recentOrders,
+      recent_orders: recentOrders.map((o) => ({
+        ...o,
+        profit: o.total - o.cogs,
+      })),
       recent_reviews: recentReviews,
+      stock_value: must(shelf).stock_value,
     });
   });
 

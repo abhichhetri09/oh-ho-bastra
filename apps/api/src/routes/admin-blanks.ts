@@ -5,9 +5,11 @@ import {
   GarmentBodySchema,
   type BlankBody,
 } from "@repo/types";
+import { noteBlankPurchase } from "../catalog-admin/blank-purchases";
 import {
   createBlank,
   deleteBlank,
+  getBlank,
   listBlanks,
   listGarmentBlanks,
   listGarments,
@@ -79,10 +81,10 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
 
   /**
    * Makes a garment: one blank per combination of its options, named
-   * "Classic tee, Black, M". counts sets each new blank's starting stock;
-   * a combination left out starts with stock. A blank of that name already
-   * joins the garment and keeps its counted stock, so sending it again is
-   * harmless.
+   * "Classic tee, Black, M". counts sets each colour and size's starting
+   * stock and purchased price; a combination left out uses stock and
+   * unit_cost. A blank of that name already joins the garment and keeps
+   * its counted stock, so sending it again is harmless.
    */
   admin.post("/garments", async (req, res) => {
     const body = parseBody(GarmentBodySchema, req, res);
@@ -91,21 +93,25 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
       o.values.map((value) => ({ name: o.name, type: o.type, value })),
     );
     const counts = new Map(
-      (body.counts ?? []).map((c) => [c.values.join("|"), c.stock]),
+      (body.counts ?? []).map((c) => [c.values.join("|"), c]),
     );
     const blanks = await withTx(db, async (tx) => {
       const out = [];
       for (const combo of combinations(lists)) {
+        const key = combo.map((o) => o.value).join("|");
+        const entry = counts.get(key);
         const blank = await upsertGarmentBlank(tx, {
           name: [body.garment, ...combo.map((o) => o.value)].join(", "),
-          stock: counts.get(combo.map((o) => o.value).join("|")) ?? body.stock,
+          stock: entry?.stock ?? body.stock,
           garment: body.garment,
           // pg would send a JS array as a Postgres array, not JSON
           options: JSON.stringify(combo),
-          price: body.price,
+          unit_cost: entry?.unit_cost ?? body.unit_cost ?? null,
         });
         if (!blank) throw new Error("upsert garment blank returned no row");
-        out.push(blank);
+        // A new blank, or one whose cost is being entered, records what
+        // was bought. Existing purchase rows stay as they were.
+        out.push((await noteBlankPurchase(tx, blank.id, 0)) ?? blank);
       }
       return out;
     });
@@ -130,7 +136,12 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
       throw err;
     }
     if (!created) throw new Error("create blank returned no row");
-    ok(res, 201, "Blank created", created);
+    ok(
+      res,
+      201,
+      "Blank created",
+      (await noteBlankPurchase(db, created.id, created.received)) ?? created,
+    );
   });
 
   /**
@@ -144,12 +155,24 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     if (!body) return;
     if (!(await fitsGarment(body, id)))
       return optionsNeeded(res, body.garment!);
+    const before = await getBlank(db, id);
+    if (!before) return notFound(res);
     let updated;
     try {
-      updated = await updateBlank(db, {
-        id,
-        ...body,
-        ...blankFields(body),
+      updated = await withTx(db, async (tx) => {
+        const row = await updateBlank(tx, {
+          id,
+          ...body,
+          ...blankFields(body),
+        });
+        if (!row) return null;
+        return (
+          (await noteBlankPurchase(
+            tx,
+            id,
+            Math.max(row.received - before.received, 0),
+          )) ?? row
+        );
       });
     } catch (err) {
       if (pgCode(err) === UNIQUE_VIOLATION)
@@ -178,6 +201,7 @@ function blankFields(body: BlankBody) {
   const garment = body.garment ?? null;
   return {
     price: body.price ?? null,
+    unit_cost: body.unit_cost ?? null,
     garment,
     options: garment ? JSON.stringify(body.options ?? []) : null,
   };

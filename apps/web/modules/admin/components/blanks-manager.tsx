@@ -8,7 +8,12 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { BlankBodySchema, type AdminBlank, type BlankBody } from "@repo/types";
+import {
+  BlankBodySchema,
+  type AdminBlank,
+  type Attribute,
+  type BlankBody,
+} from "@repo/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +25,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -29,11 +41,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  adminCreateBlank,
-  adminDeleteBlank,
-  adminUpdateBlank,
-} from "@/lib/api/client";
+import { adminDeleteBlank, adminUpdateBlank } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
 import { formatPrice, fromCents, toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -60,19 +68,126 @@ type Group = {
   blanks: AdminBlank[];
 };
 
+/** How the colour and size rows inside each garment are ordered. */
+type BlankSort = "size-color" | "color-size" | "size" | "color";
+
+const SORT_ITEMS: { value: BlankSort; label: string }[] = [
+  { value: "size-color", label: "Size, then colour" },
+  { value: "color-size", label: "Colour, then size" },
+  { value: "size", label: "Size" },
+  { value: "color", label: "Colour" },
+];
+
+/** Clothing sizes, used when a value is not on the option list. */
+const SIZE_SCALE = [
+  "xxxs",
+  "xxs",
+  "xs",
+  "s",
+  "m",
+  "l",
+  "xl",
+  "xxl",
+  "2xl",
+  "3xl",
+  "4xl",
+  "5xl",
+  "6xl",
+];
+
+function isSizeName(name: string) {
+  return /^(sizes?)$/i.test(name.trim());
+}
+
+function isColourOption(name: string, type: string) {
+  return type === "color" || /^(colou?rs?)$/i.test(name.trim());
+}
+
+function optionValue(blank: AdminBlank, kind: "size" | "color") {
+  const match = blank.options.find((o) =>
+    kind === "size" ? isSizeName(o.name) : isColourOption(o.name, o.type),
+  );
+  return match?.value ?? "";
+}
+
+function listOrder(lists: Attribute[] | undefined, kind: "size" | "color") {
+  const list = (lists ?? []).find((a) =>
+    kind === "size" ? isSizeName(a.name) : isColourOption(a.name, a.type),
+  );
+  return list?.values.map((v) => v.value);
+}
+
+/** Lower comes first. Listed values keep the option-list order. */
+function valueRank(
+  value: string,
+  order: string[] | undefined,
+  size: boolean,
+): number {
+  const key = value.toLowerCase();
+  const listed = order?.findIndex((v) => v.toLowerCase() === key) ?? -1;
+  if (listed >= 0) return listed;
+  if (size) {
+    const scale = SIZE_SCALE.indexOf(key.replace(/\s+/g, ""));
+    if (scale >= 0) return 1_000 + scale;
+    const n = Number(key);
+    if (key !== "" && Number.isFinite(n)) return 2_000 + n;
+  }
+  return 10_000;
+}
+
+function compareValues(
+  a: string,
+  b: string,
+  order: string[] | undefined,
+  size: boolean,
+) {
+  const rank = valueRank(a, order, size) - valueRank(b, order, size);
+  return rank !== 0 ? rank : a.localeCompare(b);
+}
+
+function sortBlanks(
+  blanks: AdminBlank[],
+  sort: BlankSort,
+  lists: Attribute[] | undefined,
+) {
+  const sizeOrder = listOrder(lists, "size");
+  const colourOrder = listOrder(lists, "color");
+  const keys: ("size" | "color")[] =
+    sort === "color" || sort === "color-size"
+      ? ["color", "size"]
+      : ["size", "color"];
+  return [...blanks].sort((a, b) => {
+    for (const key of keys) {
+      const cmp = compareValues(
+        optionValue(a, key),
+        optionValue(b, key),
+        key === "size" ? sizeOrder : colourOrder,
+        key === "size",
+      );
+      if (cmp !== 0) return cmp;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
 /**
  * The blanks, grouped into their garments: a card per garment with its
  * colours, sizes, price and stock, which opens to its blanks. A blank's
  * name, price and count are edited in place, saved on Enter or when the
  * field loses focus.
  */
-export function BlanksManager() {
+export function BlanksManager({
+  initialLow = false,
+}: {
+  initialLow?: boolean;
+}) {
   const blanks = useAdminBlanks();
   const lists = useAdminAttributes();
   const [query, setQuery] = useState("");
+  const [lowOnly, setLowOnly] = useState(initialLow);
+  const [sort, setSort] = useState<BlankSort>("size-color");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [newGarment, setNewGarment] = useState(false);
-  const [newBlank, setNewBlank] = useState(false);
   const [editingItem, setEditingItem] = useState<AdminBlank | null>(null);
   const [editing, setEditing] = useState<GarmentDraft | null>(null);
   const [deleting, setDeleting] = useState<AdminBlank | null>(null);
@@ -110,18 +225,23 @@ export function BlanksManager() {
       group.blanks.push(blank);
       map.set(key, group);
     }
-    // By name; blanks not in a garment last.
-    return [...map.values()].sort((a, b) =>
-      a.garment === null
-        ? 1
-        : b.garment === null
-          ? -1
-          : a.garment.localeCompare(b.garment),
-    );
-  }, [blanks.data]);
+    // Garments by name; blanks not in a garment last. Rows inside follow the sort.
+    return [...map.values()]
+      .map((group) => ({
+        ...group,
+        blanks: sortBlanks(group.blanks, sort, lists.data),
+      }))
+      .sort((a, b) =>
+        a.garment === null
+          ? 1
+          : b.garment === null
+            ? -1
+            : a.garment.localeCompare(b.garment),
+      );
+  }, [blanks.data, lists.data, sort]);
 
   const q = query.trim().toLowerCase();
-  const shown = q
+  const matched = q
     ? groups
         .map((g) =>
           g.garment?.toLowerCase().includes(q)
@@ -135,19 +255,39 @@ export function BlanksManager() {
         )
         .filter((g) => g.blanks.length > 0)
     : groups;
+  const shown = lowOnly
+    ? matched
+        .map((g) => ({
+          ...g,
+          blanks: g.blanks.filter((b) => b.stock < 4),
+        }))
+        .filter((g) => g.blanks.length > 0)
+    : matched;
 
   const all = blanks.data ?? [];
   const stats = [
-    { label: "Garments", value: groups.filter((g) => g.garment).length },
-    { label: "Colour & size items", value: all.length },
     {
-      label: "Pieces on the shelf",
+      label: "Total pieces",
+      value: all.reduce((n, b) => n + b.received, 0),
+    },
+    {
+      label: "Remaining pieces",
       value: all.reduce((n, b) => n + b.stock, 0),
     },
     {
-      label: "Sold out",
-      value: all.filter((b) => b.stock === 0).length,
+      label: "Out of stock (< 4)",
+      value: all.filter((b) => b.stock < 4).length,
       warn: true,
+    },
+    {
+      label: "Total blank spend",
+      value: all.reduce((n, b) => n + b.spent, 0),
+      money: true,
+    },
+    {
+      label: "Remaining stock value",
+      value: all.reduce((n, b) => n + b.stock * (b.unit_cost ?? 0), 0),
+      money: true,
     },
   ];
 
@@ -170,9 +310,14 @@ export function BlanksManager() {
     setEditing({
       garment: group.garment!,
       picked,
-      price: group.blanks.find((b) => b.price !== null)?.price ?? null,
       existing: group.blanks.map((b) =>
         b.options.map((o) => o.value).join("|"),
+      ),
+      items: Object.fromEntries(
+        group.blanks.map((b) => [
+          b.options.map((o) => o.value).join("|"),
+          { stock: b.stock, unitCost: b.unit_cost },
+        ]),
       ),
     });
   }
@@ -194,45 +339,62 @@ export function BlanksManager() {
             className="h-10 pl-9"
           />
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => setNewBlank(true)}
-            className="flex-1 sm:flex-none"
+        <Button
+          type="button"
+          variant={lowOnly ? "default" : "outline"}
+          aria-pressed={lowOnly}
+          onClick={() => setLowOnly((on) => !on)}
+          className="w-full sm:w-auto"
+        >
+          Under 4
+        </Button>
+        <Select
+          value={sort}
+          onValueChange={(value) => value && setSort(value as BlankSort)}
+          items={SORT_ITEMS}
+        >
+          <SelectTrigger
+            aria-label="Sort by size and colour"
+            className="h-10 w-full sm:w-52"
           >
-            <PlusIcon data-icon="inline-start" />
-            New single item
-          </Button>
-          <Button
-            onClick={() => setNewGarment(true)}
-            className="flex-1 sm:flex-none"
-          >
-            <PlusIcon data-icon="inline-start" />
-            New garment
-          </Button>
-        </div>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_ITEMS.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          onClick={() => setNewGarment(true)}
+          className="w-full sm:w-auto"
+        >
+          <PlusIcon data-icon="inline-start" />
+          New items
+        </Button>
       </div>
 
       {blanks.isSuccess && all.length > 0 && (
-        <dl className="grid grid-cols-2 overflow-hidden rounded-panel border border-border sm:grid-cols-4">
+        <dl className="grid overflow-hidden rounded-panel border border-border sm:grid-cols-2 lg:grid-cols-5">
           {stats.map((s, i) => (
             <div
               key={s.label}
               className={cn(
                 "space-y-1 px-5 py-4",
-                i % 2 === 1 && "border-l border-border",
-                i >= 2 && "border-t border-border sm:border-t-0",
-                i === 2 && "sm:border-l",
+                i > 0 && "border-t border-border lg:border-t-0 lg:border-l",
+                i === 1 && "sm:border-t-0 sm:border-l lg:border-l",
               )}
             >
-              <dt className="eyebrow">{s.label}</dt>
+              <dt className="eyebrow !text-xs">{s.label}</dt>
               <dd
                 className={cn(
                   "font-serif text-3xl tabular-nums",
                   s.warn && s.value > 0 && "text-destructive",
                 )}
               >
-                {s.value.toLocaleString()}
+                {s.money ? formatPrice(s.value) : s.value.toLocaleString()}
               </dd>
             </div>
           ))}
@@ -264,7 +426,7 @@ export function BlanksManager() {
           </p>
           <Button className="mt-6" onClick={() => setNewGarment(true)}>
             <PlusIcon data-icon="inline-start" />
-            New garment
+            New items
           </Button>
         </div>
       ) : shown.length === 0 ? (
@@ -300,14 +462,7 @@ export function BlanksManager() {
           setEditing(null);
         }}
       />
-      <NewBlankDialog
-        open={newBlank || editingItem !== null}
-        item={editingItem}
-        onClose={() => {
-          setNewBlank(false);
-          setEditingItem(null);
-        }}
-      />
+      <NewBlankDialog item={editingItem} onClose={() => setEditingItem(null)} />
 
       <ConfirmDialog
         open={deleting !== null}
@@ -327,15 +482,21 @@ export function BlanksManager() {
   );
 }
 
-/** "€20.00", or "€18.00–€25.00" when its blanks differ, or "No price". */
-function priceRange(blanks: AdminBlank[]) {
-  const prices = blanks.flatMap((b) => (b.price === null ? [] : [b.price]));
-  if (prices.length === 0) return "No price";
-  const low = Math.min(...prices);
-  const high = Math.max(...prices);
+/** "€10.00", or "€8.00–€12.00" when purchase costs differ, or "No cost". */
+function costRange(blanks: AdminBlank[]) {
+  const costs = blanks.flatMap((b) =>
+    b.unit_cost === null ? [] : [b.unit_cost],
+  );
+  if (costs.length === 0) return "No cost";
+  const low = Math.min(...costs);
+  const high = Math.max(...costs);
   return low === high
     ? formatPrice(low)
     : `${formatPrice(low)}–${formatPrice(high)}`;
+}
+
+function shelfValue(blank: AdminBlank) {
+  return blank.unit_cost === null ? null : blank.stock * blank.unit_cost;
 }
 
 /**
@@ -366,8 +527,11 @@ function GarmentCard({
       if (!entry.values.includes(o.value)) entry.values.push(o.value);
       values.set(o.name, entry);
     }
-  const stock = blanks.reduce((n, b) => n + b.stock, 0);
-  const out = blanks.filter((b) => b.stock === 0).length;
+  const remaining = blanks.reduce((n, b) => n + b.stock, 0);
+  const total = blanks.reduce((n, b) => n + b.received, 0);
+  const spent = blanks.reduce((n, b) => n + b.spent, 0);
+  const shelf = blanks.reduce((n, b) => n + (shelfValue(b) ?? 0), 0);
+  const out = blanks.filter((b) => b.stock < 4).length;
   const variants = blanks.reduce((n, b) => n + b.variant_count, 0);
   const hasOptions = values.size > 0;
   const columns = [...values.keys()];
@@ -397,7 +561,7 @@ function GarmentCard({
               </h3>
             </div>
             {hasOptions && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-6 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-6 text-sm text-muted-foreground">
                 {[...values].map(([name, entry]) => (
                   <span key={name} className="flex items-center gap-1.5">
                     {entry.type === "color" ? (
@@ -408,7 +572,7 @@ function GarmentCard({
                         {entry.values.slice(0, 8).map((v) => (
                           <span
                             key={v}
-                            className="size-4 rounded-full ring-2 ring-card"
+                            className="size-5 rounded-full ring-2 ring-card"
                             style={{
                               backgroundColor:
                                 swatches.get(v) ?? "var(--muted)",
@@ -428,28 +592,36 @@ function GarmentCard({
             )}
           </div>
 
-          <dl className="flex shrink-0 gap-6 pl-6 text-sm sm:pl-0">
+          <dl className="flex shrink-0 flex-wrap gap-x-6 gap-y-2 pl-6 text-sm sm:pl-0">
             <div>
-              <dt className="eyebrow">Price</dt>
-              <dd className="tabular-nums">{priceRange(blanks)}</dd>
+              <dt className="eyebrow !text-xs">Purchased</dt>
+              <dd className="tabular-nums">{costRange(blanks)}</dd>
             </div>
             <div>
-              <dt className="eyebrow">Items</dt>
-              <dd className="tabular-nums">{blanks.length}</dd>
+              <dt className="eyebrow !text-xs">Total purchased</dt>
+              <dd className="tabular-nums">{total}</dd>
             </div>
             <div>
-              <dt className="eyebrow">Stock</dt>
+              <dt className="eyebrow !text-xs">Spent</dt>
+              <dd className="tabular-nums">{formatPrice(spent)}</dd>
+            </div>
+            <div>
+              <dt className="eyebrow !text-xs">Remaining</dt>
               <dd className="tabular-nums">
-                {stock}
+                {remaining}
                 {out > 0 && (
-                  <span className="ml-2 rounded-control bg-destructive/10 px-1.5 py-0.5 text-[0.6875rem] text-destructive">
-                    {out} sold out
+                  <span className="ml-2 rounded-control bg-destructive/10 px-1.5 py-0.5 text-xs text-destructive">
+                    {out} under 4
                   </span>
                 )}
               </dd>
             </div>
+            <div>
+              <dt className="eyebrow !text-xs">Shelf value</dt>
+              <dd className="tabular-nums">{formatPrice(shelf)}</dd>
+            </div>
             <div className="hidden md:block">
-              <dt className="eyebrow">Used in products</dt>
+              <dt className="eyebrow !text-xs">Used in products</dt>
               <dd className="tabular-nums">{variants}</dd>
             </div>
           </dl>
@@ -462,8 +634,8 @@ function GarmentCard({
             aria-label={`Edit ${group.garment}`}
             title={
               hasOptions
-                ? "Add colours and sizes, or change its price"
-                : "Change its name, price or count"
+                ? "Add colours and sizes, or change each item's purchased price"
+                : "Change its name, purchased price or count"
             }
           >
             <PencilSimpleIcon data-icon="inline-start" />
@@ -474,20 +646,36 @@ function GarmentCard({
 
       {expanded && (
         <div id={panel} className="overflow-x-auto border-t border-border">
-          <Table className="min-w-[40rem]">
+          <Table className="min-w-[56rem]">
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 {columns.map((c, i) => (
-                  <TableHead key={c} className={cn(i === 0 && "pl-5")}>
+                  <TableHead
+                    key={c}
+                    className={cn("text-xs", i === 0 && "pl-5")}
+                  >
                     {c}
                   </TableHead>
                 ))}
-                <TableHead className={cn(columns.length === 0 && "pl-5")}>
+                <TableHead
+                  className={cn("text-xs", columns.length === 0 && "pl-5")}
+                >
                   Label
                 </TableHead>
-                <TableHead className="text-right">Price</TableHead>
-                <TableHead className="text-right">Used in products</TableHead>
-                <TableHead className="text-right">In stock</TableHead>
+                <TableHead className="text-right text-xs">Purchased</TableHead>
+                <TableHead className="text-right text-xs">
+                  Used in products
+                </TableHead>
+                <TableHead className="text-right text-xs">
+                  Total purchased
+                </TableHead>
+                <TableHead className="text-right text-xs">
+                  Total spent
+                </TableHead>
+                <TableHead className="text-right text-xs">Remaining</TableHead>
+                <TableHead className="text-right text-xs">
+                  Shelf value
+                </TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -503,9 +691,10 @@ function GarmentCard({
               ))}
             </TableBody>
           </Table>
-          <p className="border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
-            Click a label, price or count to change it. Press Enter to save, or
-            Esc to undo.
+          <p className="border-t border-border px-5 py-2.5 text-sm text-muted-foreground">
+            Click a label, purchased price or count to change it. Press Enter to
+            save, or Esc to undo. A new purchased price applies to later
+            additions; spend already recorded stays.
           </p>
         </div>
       )}
@@ -552,11 +741,11 @@ function BlankRow({
   function commit() {
     if (name === null && price === null && stock === null) return;
     const cents =
-      price === null ? blank.price : toCents(price.replace(",", "."));
+      price === null ? blank.unit_cost : toCents(price.replace(",", "."));
     const parsed = BlankBodySchema.safeParse({
       name: name ?? blank.name,
       stock: stock === null ? blank.stock : Number(stock || NaN),
-      price: cents || null,
+      unit_cost: cents || null,
       // Kept as they are: an edit leaves it in its garment.
       garment: blank.garment,
       options: blank.options,
@@ -566,7 +755,7 @@ function BlankRow({
       (price !== null && !cents) ||
       (parsed.data.name === blank.name &&
         parsed.data.stock === blank.stock &&
-        parsed.data.price === blank.price)
+        parsed.data.unit_cost === blank.unit_cost)
     ) {
       reset();
       return;
@@ -582,7 +771,7 @@ function BlankRow({
   };
 
   const cell =
-    "h-8 rounded-field border border-transparent bg-transparent px-2 text-[0.8125rem] outline-none transition-colors hover:border-input focus:border-ring focus:bg-background disabled:opacity-60";
+    "h-8 rounded-field border border-transparent bg-transparent px-2 text-sm outline-none transition-colors hover:border-input focus:border-ring focus:bg-background disabled:opacity-60";
 
   return (
     <TableRow className="group">
@@ -590,10 +779,7 @@ function BlankRow({
         const value = blank.options.find((o) => o.name === c)?.value;
         const hex = value ? swatches.get(value) : undefined;
         return (
-          <TableCell
-            key={c}
-            className={cn("text-[0.8125rem]", i === 0 && "pl-5")}
-          >
+          <TableCell key={c} className={cn("text-sm", i === 0 && "pl-5")}>
             {value ? (
               <span className="inline-flex items-center gap-2">
                 {hex && (
@@ -627,11 +813,12 @@ function BlankRow({
         />
       </TableCell>
       <TableCell className="text-right">
-        <span className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground">
+        <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
           €
           <input
             value={
-              price ?? (blank.price === null ? "" : fromCents(blank.price))
+              price ??
+              (blank.unit_cost === null ? "" : fromCents(blank.unit_cost))
             }
             inputMode="decimal"
             placeholder="0.00"
@@ -639,13 +826,19 @@ function BlankRow({
             onBlur={commit}
             onKeyDown={keys}
             disabled={save.isPending}
-            aria-label={`Price of ${blank.name}`}
+            aria-label={`Purchased price of ${blank.name}`}
             className={cn(cell, "w-20 text-right text-foreground tabular-nums")}
           />
         </span>
       </TableCell>
-      <TableCell className="text-right text-[0.8125rem] text-muted-foreground tabular-nums">
+      <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
         {blank.variant_count}
+      </TableCell>
+      <TableCell className="text-right text-sm tabular-nums">
+        {blank.received}
+      </TableCell>
+      <TableCell className="text-right text-sm tabular-nums">
+        {formatPrice(blank.spent)}
       </TableCell>
       <TableCell className="text-right">
         <input
@@ -661,9 +854,12 @@ function BlankRow({
           className={cn(
             cell,
             "w-20 text-right tabular-nums",
-            blank.stock === 0 && stock === null && "text-destructive",
+            blank.stock < 4 && stock === null && "text-destructive",
           )}
         />
+      </TableCell>
+      <TableCell className="text-right text-sm tabular-nums">
+        {shelfValue(blank) === null ? "—" : formatPrice(shelfValue(blank)!)}
       </TableCell>
       <TableCell className="pr-3">
         <Button
@@ -680,31 +876,18 @@ function BlankRow({
   );
 }
 
-/**
- * Adds one blank on its own: a name, its usual price and a count. It
- * becomes a garment of its own, named after it (the API sets that). New
- * colours and sizes of a garment are added by editing the garment.
- */
+/** Edits a one-version item already on the page: its name, price and count. */
 function NewBlankDialog({
-  open,
   item,
   onClose,
 }: {
-  open: boolean;
-  /** A single item to edit instead of a new one. */
-  item?: AdminBlank | null;
+  item: AdminBlank | null;
   onClose: () => void;
 }) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="p-6 sm:max-w-md">
-        {open && (
-          <NewBlankForm
-            key={item?.id ?? "new"}
-            item={item ?? null}
-            onDone={onClose}
-          />
-        )}
+        {item && <NewBlankForm key={item.id} item={item} onDone={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -714,26 +897,26 @@ function NewBlankForm({
   item,
   onDone,
 }: {
-  item: AdminBlank | null;
+  item: AdminBlank;
   onDone: () => void;
 }) {
-  const [name, setName] = useState(item?.name ?? "");
-  const [price, setPrice] = useState(item?.price ? fromCents(item.price) : "");
-  const [stock, setStock] = useState(item ? String(item.stock) : "");
+  const [name, setName] = useState(item.name);
+  const [price, setPrice] = useState(
+    item.unit_cost ? fromCents(item.unit_cost) : "",
+  );
+  const [stock, setStock] = useState(String(item.stock));
   const [error, setError] = useState<string | null>(null);
 
   const create = useAdminMutation({
     mutationFn: async (body: BlankBody) => {
-      if (item)
-        await adminUpdateBlank({
-          path: { blankID: item.id },
-          body,
-          throwOnError: true,
-        });
-      else await adminCreateBlank({ body, throwOnError: true });
+      await adminUpdateBlank({
+        path: { blankID: item.id },
+        body,
+        throwOnError: true,
+      });
     },
-    success: (_, b) => (item ? `${b.name} saved` : `${b.name} added`),
-    failure: item ? "Couldn't save the item." : "Couldn't add the item.",
+    success: (_, b) => `${b.name} saved`,
+    failure: "Couldn't save the item.",
     quietOnFieldErrors: true,
     invalidate: touched,
     onSuccess: onDone,
@@ -747,21 +930,19 @@ function NewBlankForm({
     }
     const cents = toCents(price.replace(",", "."));
     if (!cents) {
-      setError("Give a price, like 25.00.");
+      setError("Give the purchased price, like 10.00.");
       return;
     }
     const parsed = BlankBodySchema.safeParse({
       name,
       stock: stock.trim() === "" ? 0 : Number(stock),
-      price: cents,
-      // Editing: a garment named after the item follows its new name.
-      ...(item && {
-        garment:
-          item.garment?.toLowerCase() === item.name.toLowerCase()
-            ? name.trim().slice(0, 60)
-            : item.garment,
-        options: item.options,
-      }),
+      unit_cost: cents,
+      // A garment named after the item follows its new name.
+      garment:
+        item.garment?.toLowerCase() === item.name.toLowerCase()
+          ? name.trim().slice(0, 60)
+          : item.garment,
+      options: item.options,
     });
     if (!parsed.success) {
       setError("How many you have must be a number from 0 to 10,000.");
@@ -782,21 +963,11 @@ function NewBlankForm({
     <form onSubmit={submit} noValidate className="space-y-5">
       <DialogHeader>
         <DialogTitle className="font-serif text-2xl font-normal">
-          {item ? `Edit ${item.name}` : "New single item"}
+          Edit {item.name}
         </DialogTitle>
         <DialogDescription className="text-sm">
-          {item ? (
-            "Change its name, price or how many you have."
-          ) : (
-            <>
-              For something that comes in just one version, like a tote bag. If
-              it comes in several colours or sizes, use{" "}
-              <strong className="font-medium text-foreground">
-                New garment
-              </strong>{" "}
-              instead: it makes them all at once.
-            </>
-          )}
+          Change its name, purchased price or how many you have. The purchased
+          price is what one piece costs you, not the product price.
         </DialogDescription>
       </DialogHeader>
 
@@ -814,7 +985,7 @@ function NewBlankForm({
         />
       </Labelled>
       <div className="grid grid-cols-2 gap-4">
-        <Labelled label="Selling price (€)">
+        <Labelled label="Purchased price (€)">
           <Input
             value={price}
             inputMode="decimal"
@@ -822,7 +993,7 @@ function NewBlankForm({
               setPrice(e.target.value.replace(/[^\d.,]/g, ""));
               clear();
             }}
-            placeholder="25.00"
+            placeholder="10.00"
             className="h-10"
           />
         </Labelled>
@@ -856,7 +1027,7 @@ function NewBlankForm({
           Cancel
         </Button>
         <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Saving…" : item ? "Save changes" : "Add item"}
+          {create.isPending ? "Saving…" : "Save changes"}
         </Button>
       </DialogFooter>
     </form>

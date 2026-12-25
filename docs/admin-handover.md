@@ -1,6 +1,6 @@
 # Admin handover
 
-This is the day-to-day guide for running the Oh Ho Bastra shop. It is written for the people who add products, pack orders, and look after the store. Prices are in euros.
+This is the day-to-day guide for running the Oh Ho Bastra shop. It is written for the people who add products, pack orders, and look after the store. Prices are in euros and already include 25% VAT. Shoppers see that on the product, in the bag, at checkout, and on the order.
 
 ## Sign in
 
@@ -129,32 +129,34 @@ A category shows to shoppers once it has a visible product, or a subcategory tha
 
 **Catalog → Blanks** is the plain stock. The page explains the three steps the first time you open it.
 
+The top of the page shows **Total pieces** (every piece ever added), **Remaining pieces**, **Out of stock (< 4)** (colour and size items with fewer than 4 left), **Total blank spend**, and **Remaining stock value**. Spend is the sum of saved purchases. Changing the purchased price later does not rewrite spend already recorded. Remaining stock value is remaining pieces times the current purchased price.
+
+**Catalog → Blank stock** is the inventory view. It shows pieces in stock, pieces sold, pieces received, items under 4, shelf value, and spend. Each garment lists every colour and size with those counts. Sold counts paid orders, after refunds that put stock back.
+
 ### Add a garment
 
 Use this when the piece comes in several colours or sizes.
 
-1. Choose **New garment**.
+1. Choose **New items**.
 2. Name it, for example Classic tee.
 3. Tick every colour and size you keep. **Select all** ticks a whole list.
-4. Enter the **Selling price**.
-5. Under **How many of each you have**, enter the count for each colour and size. Black can be 5, White 3, and Green 10. **Use for all** fills every box with the same number first, then you can change the ones that differ. An empty box is 0.
+4. Under **Purchased price and stock**, enter what one piece of each colour and size costs you. This is not the product's selling price. Black can be €8.00 and White €11.00. **Use price for all** fills every box with the same price first, then you can change the ones that differ.
+5. Enter the count for each colour and size. Black can be 5, White 3, and Green 10. **Use count for all** fills every box with the same number first, then you can change the ones that differ. An empty box is 0.
 6. Save. The admin creates one blank for each colour and size, with the count you entered.
 
-To add a colour or size later, open the garment and choose **Edit**. Existing blanks keep their stock. Set the count for each new colour and size before you save.
-
-### Add a single item
-
-Use **New single item** for something with one version, such as a tote bag. Give it a name, price, and count.
+To add a colour or size later, open the garment and choose **Edit**. Existing blanks keep their stock. Set the purchased price and count for each new colour and size before you save. You can also change an existing item's purchased price there.
 
 ### Update counts
 
-1. Open the garment.
-2. Type the new number in the label, price, or stock field.
+1. Open the garment. **Sort** orders the rows by size, by colour, or by both. Sizes follow the order on Catalog → Options.
+2. Type the new number in the label, purchased price, or stock field. A higher stock count is a new purchase at the current purchased price.
 3. Press Enter to save, or Esc to undo.
 
 You can also change stock from **Catalog → Inventory**. That page lists every variant on sale, lowest stock first. Type a new count and press Enter. Because stock is shared, changing it there changes the blank, and every product printed on that blank.
 
-The dashboard **Low stock** list shows variants with 5 or fewer. Click one to open that variant.
+The dashboard **Low stock** list shows variants with fewer than 4 left. Click one to open that variant. **Needs attention** counts blanks under 4 and links to the Blanks page filtered to those pieces. The second row of figures is purchases, the blank cost of what sold, gross profit, and gross margin for the same dates. **All** is every sale so far.
+
+On **Catalog → Products**, each row shows the linked blank and that blank's stock. Use the blank filter to see products whose blank has fewer than 4 left, or products that are not linked to a blank.
 
 ## Orders
 

@@ -30,8 +30,7 @@ import {
 } from "@/components/ui/table";
 import { adminDeleteVariant } from "@/lib/api/client";
 import { formatPrice } from "@/lib/money";
-import { isLightSwatch, swatchColor } from "@/lib/swatches";
-import { cn } from "@/lib/utils";
+import { swatchFill } from "@/lib/swatches";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
 import { rowClickIgnored } from "../lib/row-click";
@@ -47,6 +46,23 @@ import { VariantDialog } from "./variant-dialog";
 
 function variantLabel(v: AdminVariant): string {
   return v.options.map((o) => o.value).join(" / ") || "Default";
+}
+
+function isSizeName(name: string) {
+  return /^(sizes?)$/i.test(name.trim());
+}
+
+function isColourOption(name: string, type: OptionType) {
+  return type === "color" || /^(colou?rs?)$/i.test(name.trim());
+}
+
+function optionOf(
+  variant: AdminVariant,
+  kind: "size" | "colour",
+): AdminVariant["options"][number] | undefined {
+  return variant.options.find((o) =>
+    kind === "size" ? isSizeName(o.name) : isColourOption(o.name, o.type),
+  );
 }
 
 /** The product's variants: stock edited in place, the rest in a dialog. */
@@ -77,6 +93,16 @@ export function VariantsPanel({
     const match = variants.data.find((v) => v.id === openVariantId);
     if (match) setEditing(match);
   }, [openVariantId, variants.data]);
+
+  // Create lands on #variants. The panel mounts after the product loads, so
+  // the browser's hash scroll has already missed it.
+  useEffect(() => {
+    if (window.location.hash !== "#variants") return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("variants")?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [productId, variants.isSuccess]);
 
   function closeEditor() {
     setEditing(null);
@@ -189,10 +215,14 @@ export function VariantsPanel({
           </div>
         </div>
       ) : (
-        <Table className="min-w-[44rem]">
+        <Table className="min-w-[52rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-5">Variant</TableHead>
+              <TableHead className="w-14 pl-5">
+                <span className="sr-only">Photo</span>
+              </TableHead>
+              <TableHead>Colour</TableHead>
+              <TableHead>Size</TableHead>
               <TableHead>SKU</TableHead>
               <TableHead className="text-right">Price</TableHead>
               <TableHead className="pr-8 text-right">Stock</TableHead>
@@ -213,45 +243,33 @@ export function VariantsPanel({
                 }}
               >
                 <TableCell className="pl-5">
-                  <div className="flex items-center gap-3">
-                    <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-media bg-surface">
-                      {variant.images[0] && (
-                        <Image
-                          src={variant.images[0]}
-                          alt=""
-                          fill
-                          sizes="40px"
-                          className="object-cover"
-                        />
-                      )}
+                  <span className="relative block h-12 w-10 overflow-hidden rounded-media bg-surface">
+                    {variant.images[0] && (
+                      <Image
+                        src={variant.images[0]}
+                        alt=""
+                        fill
+                        sizes="40px"
+                        className="object-cover"
+                      />
+                    )}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <OptionValue option={optionOf(variant, "colour")} />
+                  {variant.is_default && (
+                    <span className="mt-1 block font-mono text-[0.5625rem] tracking-[0.14em] text-clay uppercase">
+                      Default
                     </span>
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {variant.options.length === 0 ? (
-                          <span className="text-[0.8125rem]">No options</span>
-                        ) : (
-                          variant.options.map((o) => (
-                            <OptionChip
-                              key={o.name}
-                              name={o.name}
-                              value={o.value}
-                              type={o.type}
-                            />
-                          ))
-                        )}
-                      </div>
-                      {variant.is_default && (
-                        <span className="block font-mono text-[0.5625rem] tracking-[0.14em] text-clay uppercase">
-                          Default
-                        </span>
-                      )}
-                      {!variant.is_active && (
-                        <span className="sm:hidden">
-                          <ActiveBadge active={false} />
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  )}
+                  {!variant.is_active && (
+                    <span className="sm:hidden">
+                      <ActiveBadge active={false} />
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <OptionValue option={optionOf(variant, "size")} />
                 </TableCell>
                 <TableCell className="font-mono text-[0.625rem] text-muted-foreground">
                   {variant.sku ?? "—"}
@@ -348,30 +366,24 @@ export function VariantsPanel({
   );
 }
 
-function OptionChip({
-  name,
-  value,
-  type,
+function OptionValue({
+  option,
 }: {
-  name: string;
-  value: string;
-  type: OptionType;
+  option: AdminVariant["options"][number] | undefined;
 }) {
-  const color = type === "color" ? swatchColor(value) : null;
+  if (!option) return <span className="text-muted-foreground">—</span>;
+  const color =
+    option.type === "color" ? swatchFill(option.value, option.hex) : null;
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-control border border-border px-2 text-[0.6875rem]">
+    <span className="inline-flex items-center gap-2 text-[0.8125rem]">
       {color && (
         <span
           aria-hidden
-          className={cn(
-            "size-2.5 rounded-full",
-            isLightSwatch(value) && "ring-1 ring-border",
-          )}
+          className="size-3 shrink-0 rounded-full ring-1 ring-foreground/25"
           style={{ backgroundColor: color }}
         />
       )}
-      <span className="text-muted-foreground">{name}</span>
-      {value}
+      {option.value}
     </span>
   );
 }

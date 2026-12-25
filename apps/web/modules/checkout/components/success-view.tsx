@@ -9,7 +9,7 @@ import type { OrderDetail } from "@repo/types";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { registerPath } from "@/lib/auth/redirect";
-import { formatDiscount, formatPrice } from "@/lib/money";
+import { formatDiscount, formatPrice, vatIncluded } from "@/lib/money";
 import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
@@ -297,6 +297,10 @@ export function OrderTotals({
         <dt>Total paid</dt>
         <dd className="tabular-nums">{formatPrice(order.total)}</dd>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Includes 25% VAT ({formatPrice(vatIncluded(order.total + order.credit))}
+        )
+      </p>
     </dl>
   );
 }

@@ -61,6 +61,17 @@ export const AdminProductSchema = ProductSchema.extend({
   ),
   total_stock: z.int().nonnegative().describe("Across all variants"),
   variant_count: z.int().nonnegative(),
+  blank_names: z
+    .string()
+    .describe("Linked blank names, comma-separated; empty when none"),
+  blank_stock: z
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe("Lowest linked blank stock; null when none is linked"),
+  unlinked: z
+    .boolean()
+    .describe("True when a variant has no blank, or the product has none"),
 }).meta({
   id: "AdminProduct",
   description: "A row of the admin products table.",
@@ -86,6 +97,11 @@ export const VariantOptionSchema = z
     name: z.string(),
     value: z.string(),
     type: OptionTypeSchema,
+    hex: z
+      .string()
+      .nullable()
+      .optional()
+      .describe("The colour list swatch, when this value has one"),
   })
   .meta({ id: "VariantOption" });
 export type VariantOption = z.infer<typeof VariantOptionSchema>;
@@ -95,6 +111,11 @@ export const FilterOptionSchema = z
     option_name: z.string(),
     option_value: z.string(),
     option_type: OptionTypeSchema,
+    hex: z
+      .string()
+      .nullable()
+      .optional()
+      .describe("The colour list swatch, when this value has one"),
   })
   .meta({ id: "FilterOption" });
 export type FilterOption = z.infer<typeof FilterOptionSchema>;

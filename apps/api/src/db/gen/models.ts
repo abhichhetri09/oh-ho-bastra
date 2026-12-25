@@ -172,6 +172,7 @@ export interface OrderItem {
   quantity: number;
   line_total: number;
   stock_shortfall: number;
+  blank_unit_cost: number | null;
 }
 
 export interface Payment {
@@ -410,6 +411,8 @@ export interface Blank {
   garment: string | null;
   options: unknown;
   price: number | null;
+  units_received: number;
+  unit_cost: number | null;
 }
 
 export interface Attribute {
@@ -439,4 +442,12 @@ export interface HomeSlide {
   is_active: boolean;
   created_at: Date;
   updated_at: Date;
+}
+
+export interface BlankPurchase {
+  id: string;
+  blank_id: string;
+  quantity: number;
+  unit_cost: number;
+  created_at: Date;
 }

@@ -85,7 +85,14 @@ function bodyOf(values: Values, images: StoredImage[]): ProductBody {
  * its variants are added: until it has a default variant the store
  * doesn't list it.
  */
-export function ProductForm({ product }: { product?: Product }) {
+export function ProductForm({
+  product,
+  onCreated,
+}: {
+  product?: Product;
+  /** Called after a new product is saved. The new-product page uses this to show its variants. */
+  onCreated?: (product: Product) => void;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const tree = useCategoryTree();
@@ -144,7 +151,10 @@ export function ProductForm({ product }: { product?: Product }) {
     onSuccess: (saved) => {
       setSaved(JSON.stringify(bodyOf(valuesOf(saved), imagesOf(saved))));
       queryClient.setQueryData(adminKeys.product(saved.id), saved);
-      if (!product) router.replace(`/admin/products/${saved.id}#variants`);
+      if (!product) {
+        if (onCreated) onCreated(saved);
+        else router.replace(`/admin/products/${saved.id}#variants`);
+      }
     },
   });
 

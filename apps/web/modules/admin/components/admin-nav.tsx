@@ -66,9 +66,14 @@ export const groups: { label: string; links: NavLink[] }[] = [
         label: "Inventory",
         href: "/admin/inventory",
         icon: StackIcon,
-        badge: (c) => ({ count: c.out_of_stock, label: "sold out" }),
+        badge: (c) => ({ count: c.out_of_stock, label: "under 4" }),
       },
       { label: "Blanks", href: "/admin/blanks", icon: TShirtIcon },
+      {
+        label: "Blank stock",
+        href: "/admin/blanks/inventory",
+        icon: StackIcon,
+      },
       {
         label: "Options",
         href: "/admin/attributes",
@@ -101,10 +106,23 @@ export const groups: { label: string; links: NavLink[] }[] = [
   },
 ];
 
-function isCurrent(pathname: string, href: string): boolean {
+const navHrefs = groups.flatMap((g) => g.links.map((l) => l.href));
+
+function matchesHref(pathname: string, href: string): boolean {
   return href === "/admin"
     ? pathname === href
     : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The longest matching nav link, so /admin/blanks/inventory is not also Blanks. */
+function isCurrent(pathname: string, href: string): boolean {
+  if (!matchesHref(pathname, href)) return false;
+  return !navHrefs.some(
+    (other) =>
+      other !== href &&
+      other.length > href.length &&
+      matchesHref(pathname, other),
+  );
 }
 
 /**

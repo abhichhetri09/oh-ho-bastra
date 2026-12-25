@@ -17,7 +17,7 @@ const garmentBody = (garment: string, colours = ["Black", "White"]) => ({
     { name: "Colour", type: "color", values: colours },
     { name: "Size", type: "text", values: ["S", "M", "L"] },
   ],
-  price: 2500,
+  unit_cost: 1000,
   stock: 4,
 });
 
@@ -54,6 +54,7 @@ describe("garments", () => {
       name: `${garment}, Black, M`,
       stock: 9,
       price: null,
+      unit_cost: null,
       garment: null,
       options: null,
     }))!;
@@ -67,12 +68,42 @@ describe("garments", () => {
       { name: "Size", type: "text", value: "S" },
     ]);
     const adopted = res.body.data.find((b: { id: string }) => b.id === old.id);
-    expect(adopted).toMatchObject({ stock: 9, garment, price: 2500 });
+    expect(adopted).toMatchObject({
+      stock: 9,
+      garment,
+      unit_cost: 1000,
+      spent: 9000,
+    });
 
     const list = await http()
       .get("/api/v1/admin/blanks/garments")
       .set("Cookie", admin);
     expect(list.body.data).toContainEqual({ garment, blank_count: 6 });
+  });
+
+  it("starts each colour and size with its own purchased price", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    const res = await saveGarment({
+      garment,
+      options: [{ name: "Colour", type: "color", values: ["Black", "White"] }],
+      stock: 2,
+      counts: [
+        { values: ["Black"], stock: 2, unit_cost: 800 },
+        { values: ["White"], stock: 2, unit_cost: 1100 },
+      ],
+    });
+    expect(res.status).toBe(201);
+    expect(
+      Object.fromEntries(
+        res.body.data.map((b: { name: string; unit_cost: number }) => [
+          b.name,
+          b.unit_cost,
+        ]),
+      ),
+    ).toEqual({
+      [`${garment}, Black`]: 800,
+      [`${garment}, White`]: 1100,
+    });
   });
 
   it("starts each new colour and size with its own count", async () => {
@@ -133,7 +164,7 @@ describe("generate variants", () => {
     await saveGarment(garmentBody(garment));
     const product = await printProduct();
 
-    const res = await generate(product.id, { garment });
+    const res = await generate(product.id, { garment, selling_price: 2500 });
     expect(res.status).toBe(201);
     expect(res.body.data).toEqual({ created: 6, skipped: 0 });
 
@@ -176,28 +207,30 @@ describe("generate variants", () => {
     expect(rows.filter((r) => r.is_default)).toHaveLength(1);
   });
 
-  it("needs a price when a blank has none", async () => {
+  it("needs a selling price, and does not use the blank's purchase cost", async () => {
     const garment = `Tee ${randomUUID().slice(0, 6)}`;
-    await createBlank(db, {
-      name: `${garment} x`,
-      stock: 1,
-      price: null,
-      garment: null,
-      options: null,
-    });
-    await db.query("UPDATE blanks SET garment = $1 WHERE name = $2", [
-      garment,
-      `${garment} x`,
-    ]);
+    await saveGarment(garmentBody(garment, ["Black"]));
     const product = await printProduct();
-    const res = await generate(product.id, { garment });
-    expect(res.status).toBe(400);
-    expect(res.body.errors[0].field).toBe("selling_price");
+    const missing = await generate(product.id, { garment });
+    expect(missing.status).toBe(400);
+    expect(missing.body.errors[0].field).toBe("selling_price");
+
+    const res = await generate(product.id, { garment, selling_price: 2500 });
+    expect(res.status).toBe(201);
+    const list = await http()
+      .get(`/api/v1/admin/products/${product.id}/variants`)
+      .set("Cookie", admin);
+    for (const variant of list.body.data as { selling_price: number }[]) {
+      expect(variant.selling_price).toBe(2500);
+    }
   });
 
   it("404s an unknown garment", async () => {
     const product = await printProduct();
-    const res = await generate(product.id, { garment: "Nope" });
+    const res = await generate(product.id, {
+      garment: "Nope",
+      selling_price: 2500,
+    });
     expect(res.status).toBe(404);
     expect(res.body.code).toBe("GARMENT_NOT_FOUND");
   });
