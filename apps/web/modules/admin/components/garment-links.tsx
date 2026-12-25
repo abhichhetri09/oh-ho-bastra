@@ -63,9 +63,40 @@ function chosenBlanks(
   );
 }
 
+function heldLock(
+  blanks: AdminBlank[],
+  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
+) {
+  const locked = new Set<string>();
+  const taken = new Set(held.keys);
+  for (const blank of blanks) {
+    if (held.blankIds.has(blank.id) || taken.has(blankKey(blank.options))) {
+      locked.add(blank.id);
+      taken.add(blankKey(blank.options));
+    }
+  }
+  return { locked, taken };
+}
+
+function claimDraft(
+  draft: GarmentDraft,
+  blanks: AdminBlank[],
+  locked: Set<string>,
+  taken: Set<string>,
+) {
+  for (const blank of chosenBlanks(draft, blanks, locked)) {
+    locked.add(blank.id);
+    taken.add(blankKey(blank.options));
+  }
+  for (const blank of blanks) {
+    if (taken.has(blankKey(blank.options))) locked.add(blank.id);
+  }
+}
+
 /**
- * Blanks the product already has, plus blanks another garment row has
- * already ticked for the same colour and size.
+ * Blanks the product already has, plus blanks an earlier garment row has
+ * already ticked for the same colour and size. A later row does not take
+ * a combination away from the row above it.
  */
 export function lockedBlanks(
   blanks: AdminBlank[],
@@ -73,24 +104,34 @@ export function lockedBlanks(
   held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
   exceptId?: string,
 ) {
-  const locked = new Set<string>();
-  const taken = new Set(held.keys);
-  for (const blank of blanks) {
-    if (held.blankIds.has(blank.id) || taken.has(blankKey(blank.options))) {
-      locked.add(blank.id);
-    }
-  }
+  const { locked, taken } = heldLock(blanks, held);
   for (const draft of drafts) {
-    if (draft.id === exceptId) continue;
-    for (const blank of chosenBlanks(draft, blanks, locked)) {
-      locked.add(blank.id);
-      taken.add(blankKey(blank.options));
-    }
-  }
-  for (const blank of blanks) {
-    if (taken.has(blankKey(blank.options))) locked.add(blank.id);
+    if (draft.id === exceptId) break;
+    claimDraft(draft, blanks, locked, taken);
   }
   return locked;
+}
+
+/** Why a locked blank cannot be ticked on this garment row. */
+export function blankLockNotes(
+  blanks: AdminBlank[],
+  drafts: GarmentDraft[],
+  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
+  exceptId?: string,
+) {
+  const notes: Record<string, string> = {};
+  const onProduct = heldLock(blanks, held);
+  for (const id of onProduct.locked) notes[id] = "Already added";
+  const locked = new Set(onProduct.locked);
+  const taken = new Set(onProduct.taken);
+  for (const draft of drafts) {
+    if (draft.id === exceptId) break;
+    claimDraft(draft, blanks, locked, taken);
+  }
+  for (const id of locked) {
+    notes[id] ??= "Same colour and size";
+  }
+  return notes;
 }
 
 /** The generate bodies for every chosen garment, or an error to show. */
@@ -214,6 +255,7 @@ export function GarmentLinks({
         ];
         const linked = blanksOf(blanks, draft.garment);
         const locked = lockedBlanks(blanks, drafts, held, draft.id);
+        const lockNotes = blankLockNotes(blanks, drafts, held, draft.id);
         const picked = new Set(
           chosenBlanks(draft, blanks, locked).map((blank) => blank.id),
         );
@@ -283,6 +325,7 @@ export function GarmentLinks({
                 error={error}
                 picked={picked}
                 locked={locked}
+                lockNotes={lockNotes}
                 onFill={(fill) => update(draft.id, { fill })}
                 onPrice={(blankId, value) =>
                   update(draft.id, {

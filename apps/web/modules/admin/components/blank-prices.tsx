@@ -23,6 +23,7 @@ export function BlankPrices({
   error,
   picked,
   locked,
+  lockNotes,
   onFill,
   onPrice,
   onUseFill,
@@ -37,6 +38,8 @@ export function BlankPrices({
   picked?: ReadonlySet<string>;
   /** Blanks the product already has. Shown, and not selectable. */
   locked?: ReadonlySet<string>;
+  /** Note shown beside a locked blank. Defaults to Already added. */
+  lockNotes?: Record<string, string>;
   onFill: (value: string) => void;
   onPrice: (blankId: string, value: string) => void;
   onUseFill: () => void;
@@ -94,7 +97,7 @@ export function BlankPrices({
                 {blank.name}
                 {held && (
                   <span className="ml-2 font-mono text-[0.625rem] text-muted-foreground">
-                    Already added
+                    {lockNotes?.[blank.id] ?? "Already added"}
                   </span>
                 )}
               </span>
