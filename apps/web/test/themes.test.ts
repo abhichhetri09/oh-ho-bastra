@@ -73,7 +73,14 @@ describe("themes", () => {
     expect(themePickerEnabled(" TRUE ")).toBe(true);
     expect(themePickerEnabled("1")).toBe(false);
     expect(themePickerEnabled("")).toBe(false);
-    expect(themePickerEnabled(undefined)).toBe(false);
+    const previous = process.env.DEMO_THEME_PICKER;
+    delete process.env.DEMO_THEME_PICKER;
+    try {
+      expect(themePickerEnabled()).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.DEMO_THEME_PICKER;
+      else process.env.DEMO_THEME_PICKER = previous;
+    }
   });
 });
 
