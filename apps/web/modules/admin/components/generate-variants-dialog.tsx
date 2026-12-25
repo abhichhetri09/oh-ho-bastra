@@ -25,12 +25,19 @@ import { adminGenerateVariants } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
-import { useAdminBlanks, useAdminGarments } from "../queries";
+import { useAdminBlanks, useAdminGarments, useAdminVariants } from "../queries";
 import { BlankPrices, blankPriceCents } from "./blank-prices";
 
+/** Sorted name=value pairs, the same key the API skips a combination by. */
+const blankKey = (options: { name: string; value: string }[]) =>
+  options
+    .map((option) => `${option.name}=${option.value}`)
+    .sort()
+    .join("|");
+
 /**
- * Makes a product's variants from a garment: one per colour and size, each
- * on its blank, at that blank's selling price.
+ * Makes a product's variants from a garment: one per chosen colour and
+ * size, each on its blank, at that blank's selling price.
  */
 export function GenerateVariantsDialog({
   productId,
@@ -43,9 +50,11 @@ export function GenerateVariantsDialog({
 }) {
   const garments = useAdminGarments();
   const blanks = useAdminBlanks();
+  const variants = useAdminVariants(productId);
   const [garment, setGarment] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [priceFill, setPriceFill] = useState("");
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
   const generate = useAdminMutation({
@@ -79,6 +88,7 @@ export function GenerateVariantsDialog({
     setGarment(null);
     setPrices({});
     setPriceFill("");
+    setPicked({});
     setError(null);
     onClose();
   }
@@ -95,17 +105,45 @@ export function GenerateVariantsDialog({
       (blank) => blank.garment?.toLowerCase() === chosen.toLowerCase(),
     );
   }, [blanks.data, chosen]);
+  const locked = useMemo(() => {
+    const held = new Set<string>();
+    const blankIds = new Set(
+      (variants.data ?? [])
+        .map((variant) => variant.blank_id)
+        .filter((id): id is string => id != null),
+    );
+    const keys = new Set(
+      (variants.data ?? []).map((variant) => variant.option_combination_key),
+    );
+    for (const blank of linked) {
+      if (blankIds.has(blank.id) || keys.has(blankKey(blank.options))) {
+        held.add(blank.id);
+      }
+    }
+    return held;
+  }, [linked, variants.data]);
+  const chosenBlanks = linked.filter(
+    (blank) => !locked.has(blank.id) && picked[blank.id] !== false,
+  );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!chosen) return;
-    const pricesBody = blankPriceCents(linked, prices);
+    if (chosenBlanks.length === 0) {
+      setError("Choose at least one colour and size.");
+      return;
+    }
+    const pricesBody = blankPriceCents(chosenBlanks, prices);
     if (!pricesBody) {
-      setError("Give each blank a selling price, like 25.00.");
+      setError("Give each chosen blank a selling price, like 25.00.");
       return;
     }
     generate.mutate(
-      { garment: chosen, prices: pricesBody },
+      {
+        garment: chosen,
+        blank_ids: chosenBlanks.map((blank) => blank.id),
+        prices: pricesBody,
+      },
       {
         onError: (err) => {
           const field = getApiError(err)?.errors?.[0];
@@ -125,9 +163,9 @@ export function GenerateVariantsDialog({
           <DialogHeader>
             <DialogTitle>Add variants from a garment</DialogTitle>
             <DialogDescription>
-              Adds one variant for every colour and size of the garment, each
-              printed on its blank and using the product&apos;s images. Ones the
-              product already has are left as they are.
+              Tick the colours and sizes to add. Each one is printed on its
+              blank and uses the product&apos;s images. Ones the product already
+              has are left as they are.
             </DialogDescription>
           </DialogHeader>
 
@@ -150,9 +188,11 @@ export function GenerateVariantsDialog({
                 <Select
                   value={chosen}
                   onValueChange={(v) => {
+                    if (!v) return;
                     setGarment(v);
                     setPrices({});
                     setPriceFill("");
+                    setPicked({});
                     setError(null);
                   }}
                   items={items}
@@ -177,18 +217,35 @@ export function GenerateVariantsDialog({
                   blanks={linked}
                   prices={prices}
                   fill={priceFill}
+                  picked={new Set(chosenBlanks.map((blank) => blank.id))}
+                  locked={locked}
                   onFill={setPriceFill}
                   onPrice={(blankId, value) => {
                     setPrices((current) => ({ ...current, [blankId]: value }));
                     setError(null);
                   }}
-                  onUseFill={() => {
-                    if (!priceFill.trim()) return;
-                    setPrices(
+                  onPick={(blankId, on) => {
+                    setPicked((current) => ({ ...current, [blankId]: on }));
+                    setError(null);
+                  }}
+                  onPickAll={(on) => {
+                    setPicked(
                       Object.fromEntries(
-                        linked.map((blank) => [blank.id, priceFill]),
+                        linked
+                          .filter((blank) => !locked.has(blank.id))
+                          .map((blank) => [blank.id, on]),
                       ),
                     );
+                    setError(null);
+                  }}
+                  onUseFill={() => {
+                    if (!priceFill.trim()) return;
+                    setPrices((current) => ({
+                      ...current,
+                      ...Object.fromEntries(
+                        chosenBlanks.map((blank) => [blank.id, priceFill]),
+                      ),
+                    }));
                     setError(null);
                   }}
                 />

@@ -16,7 +16,7 @@ export function NewProduct() {
       <AdminPageHeader
         eyebrow="Catalog"
         title="New product"
-        description="Save the product. Choose a garment to link its blanks now, or add variants after."
+        description="Save the product. Choose one or more garments to link their blanks now, or add variants after."
       />
       <div className="space-y-6">
         <ProductForm
@@ -29,8 +29,8 @@ export function NewProduct() {
           <div className="py-7 text-center">
             <p className="font-serif text-2xl">No variants yet.</p>
             <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-              Pick a garment above to link its blanks when you create the
-              product, or add variants here after it is saved.
+              Pick one or more garments above and tick the blanks to link when
+              you create the product, or add variants here after it is saved.
             </p>
           </div>
         </Panel>

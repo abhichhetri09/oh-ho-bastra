@@ -492,7 +492,7 @@ export const adminUpdateProduct = <ThrowOnError extends boolean = false>(options
 /**
  * Make variants from a garment
  *
- * One variant per blank of the garment, with the blank's options and stock, its selling price, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it. prices sets each blank's own price; selling_price is one price for every new variant.
+ * One variant per chosen blank of the garment, with the blank's options and stock, its selling price, and the product's images. blank_ids picks the blanks; omitted, every blank of the garment is used. Combinations the product has are skipped; without a default, the first made becomes it. prices sets each blank's own price; selling_price is one price for every new variant.
  */
 export const adminGenerateVariants = <ThrowOnError extends boolean = false>(options: Options<AdminGenerateVariantsData, ThrowOnError>): RequestResult<AdminGenerateVariantsResponses, AdminGenerateVariantsErrors, ThrowOnError> => (options.client ?? client).post<AdminGenerateVariantsResponses, AdminGenerateVariantsErrors, ThrowOnError>({
     responseType: 'json',

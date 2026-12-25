@@ -253,12 +253,12 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
   });
 
   /**
-   * Makes one variant per blank of a garment, each with the blank's options
-   * and stock, its selling price, and the product's images. The blank's
-   * purchase cost is not used as the price. Combinations the product
-   * already has are skipped, so it can be run again after the garment
-   * gains a colour. Without a default variant the first one made becomes
-   * it, so the store lists the product.
+   * Makes one variant per chosen blank of a garment, each with the blank's
+   * options and stock, its selling price, and the product's images. The
+   * blank's purchase cost is not used as the price. Combinations the
+   * product already has are skipped, so it can be run again after the
+   * garment gains a colour. Without a default variant the first one made
+   * becomes it, so the store lists the product.
    */
   variants.post("/generate", async (req, res) => {
     const productId = pathUuid(
@@ -289,8 +289,8 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
         const priceOf = new Map(
           (body.prices ?? []).map((row) => [row.blank_id, row.selling_price]),
         );
+        const known = new Set(blanks.map((blank) => blank.id));
         if (body.prices) {
-          const known = new Set(blanks.map((blank) => blank.id));
           if (body.prices.some((row) => !known.has(row.blank_id)))
             throw new Reply(() =>
               validationFailed(res, [
@@ -302,9 +302,24 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
               ]),
             );
         }
+        let chosen = blanks;
+        if (body.blank_ids) {
+          if (body.blank_ids.some((id) => !known.has(id)))
+            throw new Reply(() =>
+              validationFailed(res, [
+                {
+                  code: "INVALID_VALUE",
+                  field: "blank_ids",
+                  message: "A chosen blank is not in this garment",
+                },
+              ]),
+            );
+          const want = new Set(body.blank_ids);
+          chosen = blanks.filter((blank) => want.has(blank.id));
+        }
         let needsDefault = !existing.some((v) => v.is_default);
         let created = 0;
-        for (const blank of blanks) {
+        for (const blank of chosen) {
           const props = blank.options as VariantProperty[];
           const key = combinationKey(props);
           if (taken.has(key)) continue;
@@ -350,7 +365,7 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
           await linkOptions(tx, productId, row.id, props);
           created++;
         }
-        return { created, skipped: blanks.length - created };
+        return { created, skipped: chosen.length - created };
       });
       ok(res, 201, "Variants generated", result);
     });

@@ -686,7 +686,7 @@ export type GenerateVariantsResponse = {
 };
 
 /**
- * Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant.
+ * Makes one variant per chosen blank of the garment, with the blank's options and stock, the selling price given, and the product's images. blank_ids picks the blanks; omitted, every blank of the garment is used. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant.
  */
 export type GenerateVariantsBody = {
     garment: string;
@@ -704,6 +704,10 @@ export type GenerateVariantsBody = {
          */
         selling_price: number;
     }>;
+    /**
+     * Only these blanks of the garment. Omitted, every blank of the garment is used
+     */
+    blank_ids?: Array<string>;
 };
 
 /**

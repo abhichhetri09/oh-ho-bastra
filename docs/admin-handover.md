@@ -44,7 +44,7 @@ Set things up in this order the first time:
 4. Under **Images**, choose **Add images** or drop the files in. Wait until uploading finishes. Use the arrows to put the cover first. Remove a photo with the cross.
 5. Under **Features**, add up to 7 short lines, such as the fabric. These show under the description. This step is optional.
 6. Under **Organisation**, choose the **Category**. **New category** creates one without leaving the page.
-7. Under **Printed on**, choose the **Garment** this design is printed on, then enter a **Selling price** for each blank. **Use price for all** fills every box, and you can change any colour or size after that. Create then adds one variant for every colour and size, each linked to its blank. Leave **Not yet** if you will add variants after the product is saved.
+7. Under **Printed on**, choose the **Garment** this design is printed on. Tick the colours and sizes to add, then enter a **Selling price** for each ticked blank. **Select all** turns every blank on or off. **Use price for all** fills the ticked boxes, and you can change any of them after that. **Add another garment** adds a second garment the same way. Create then adds one variant for each ticked blank, linked to that blank. Leave **Not yet** if you will add variants after the product is saved.
 8. Under **Visibility**:
    - Leave **Active** on if the product should be shown and sold.
    - Turn **Featured** on if it should be picked for the home page.
@@ -52,16 +52,19 @@ Set things up in this order the first time:
 
 The product is saved. If you chose a garment, its variants are already linked. If you left the garment for later, the page moves to its variants. Until it has a default variant, it is not in the shop.
 
+On a saved product, **Printed on** can add another garment. Choose the garment, tick the blanks, enter their prices, and choose **Add variants**.
+
 ### Add the variants from a garment
 
 Use this for a printed tee that comes in the colours and sizes of a garment you already stock.
 
-1. On the product page, in **Variants**, choose **Add all from a garment**.
+1. On the product page, in **Variants**, choose **Add from garment**.
 2. Choose the **Garment**.
-3. Enter a **Selling price** for each blank. **Use price for all** fills every box, then you can change the ones that differ.
-4. Choose **Add variants**.
+3. Tick the colours and sizes to add. **Select all** turns every blank on or off. A blank the product already has is marked **Already added**.
+4. Enter a **Selling price** for each ticked blank. **Use price for all** fills the ticked boxes, then you can change the ones that differ.
+5. Choose **Add variants**.
 
-The store then adds one variant for every colour and size of that garment. Variants the product already has are left as they are. Each new variant uses the product photos until you give it its own.
+The store then adds one variant for each ticked colour and size. Variants the product already has are left as they are. Each new variant uses the product photos until you give it its own.
 
 If the garment list is empty, add the garment under **Catalog → Blanks** first.
 

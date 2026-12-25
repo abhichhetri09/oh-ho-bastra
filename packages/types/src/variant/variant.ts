@@ -257,6 +257,14 @@ export const GenerateVariantsBodySchema = z
       .describe(
         "Each new variant's selling price, by the blank it is printed on. A blank left out is refused",
       ),
+    blank_ids: z
+      .array(Uuid)
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(
+        "Only these blanks of the garment. Omitted, every blank of the garment is used",
+      ),
   })
   .superRefine((body, ctx) => {
     if (body.selling_price == null && !body.prices?.length) {
@@ -266,11 +274,21 @@ export const GenerateVariantsBodySchema = z
         message: "Give a selling price, or a price for each blank",
       });
     }
+    if (
+      body.blank_ids &&
+      new Set(body.blank_ids).size !== body.blank_ids.length
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["blank_ids"],
+        message: "Each blank can be chosen once",
+      });
+    }
   })
   .meta({
     id: "GenerateVariantsBody",
     description:
-      "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant.",
+      "Makes one variant per chosen blank of the garment, with the blank's options and stock, the selling price given, and the product's images. blank_ids picks the blanks; omitted, every blank of the garment is used. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant.",
   });
 export type GenerateVariantsBody = z.infer<typeof GenerateVariantsBodySchema>;
 

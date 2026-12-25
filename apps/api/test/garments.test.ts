@@ -266,6 +266,61 @@ describe("generate variants", () => {
     }
   });
 
+  it("makes only the blanks that were chosen", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    await saveGarment({
+      ...garmentBody(garment, ["Black"]),
+      options: [
+        { name: "Colour", type: "color", values: ["Black"] },
+        { name: "Size", type: "text", values: ["S", "M"] },
+      ],
+    });
+    const product = await printProduct();
+    const blanks = (
+      await http().get("/api/v1/admin/blanks").set("Cookie", admin)
+    ).body.data as {
+      id: string;
+      garment: string | null;
+      options: { name: string; value: string }[];
+    }[];
+    const mine = blanks.filter(
+      (blank) => blank.garment?.toLowerCase() === garment.toLowerCase(),
+    );
+    const small = mine.find((blank) =>
+      blank.options.some((option) => option.value === "S"),
+    );
+    expect(small).toBeDefined();
+
+    const foreign = await generate(product.id, {
+      garment,
+      selling_price: 2500,
+      blank_ids: [randomUUID()],
+    });
+    expect(foreign.status).toBe(400);
+    expect(foreign.body.errors[0].field).toBe("blank_ids");
+
+    const res = await generate(product.id, {
+      garment,
+      prices: [{ blank_id: small!.id, selling_price: 2700 }],
+      blank_ids: [small!.id],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toEqual({ created: 1, skipped: 0 });
+
+    const list = await http()
+      .get(`/api/v1/admin/products/${product.id}/variants`)
+      .set("Cookie", admin);
+    const variants = list.body.data as {
+      blank_id: string;
+      selling_price: number;
+    }[];
+    expect(variants).toHaveLength(1);
+    expect(variants[0]).toMatchObject({
+      blank_id: small!.id,
+      selling_price: 2700,
+    });
+  });
+
   it("404s an unknown garment", async () => {
     const product = await printProduct();
     const res = await generate(product.id, {
