@@ -40,13 +40,14 @@ describe("PUT variant: options", () => {
           { name: "Color", value: "Black", type: "color" },
         ]),
       );
+    if (res.status !== 200) console.log(res.status, res.body);
     expect(res.status).toBe(200);
     expect(res.body.data.option_combination_key).toBe("Color=Black|Size=L");
 
     const list = await http().get(url).set("Cookie", admin);
     expect(list.body.data[0].options).toEqual([
-      { name: "Color", value: "Black", type: "color" },
-      { name: "Size", value: "L", type: "text" },
+      { name: "Color", value: "Black", type: "color", hex: null },
+      { name: "Size", value: "L", type: "text", hex: null },
     ]);
 
     // Leaving properties out keeps them.
@@ -88,6 +89,7 @@ describe("PUT variant price", () => {
       .put(url)
       .set("Cookie", admin)
       .send({ selling_price: 3400 });
+    if (res.status !== 200) console.log("price", res.status, res.body, url);
     expect(res.status).toBe(200);
     expect(res.body.data.selling_price).toBe(3400);
 
