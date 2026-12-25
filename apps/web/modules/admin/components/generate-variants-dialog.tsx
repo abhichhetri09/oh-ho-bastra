@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { GenerateVariantsBody } from "@repo/types";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -24,14 +23,14 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminGenerateVariants } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
-import { toCents } from "@/lib/money";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
-import { useAdminGarments } from "../queries";
+import { useAdminBlanks, useAdminGarments } from "../queries";
+import { BlankPrices, blankPriceCents } from "./blank-prices";
 
 /**
  * Makes a product's variants from a garment: one per colour and size, each
- * on its blank, at the selling price given here.
+ * on its blank, at that blank's selling price.
  */
 export function GenerateVariantsDialog({
   productId,
@@ -43,8 +42,10 @@ export function GenerateVariantsDialog({
   onClose: () => void;
 }) {
   const garments = useAdminGarments();
+  const blanks = useAdminBlanks();
   const [garment, setGarment] = useState<string | null>(null);
-  const [price, setPrice] = useState("");
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [priceFill, setPriceFill] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const generate = useAdminMutation({
@@ -76,7 +77,8 @@ export function GenerateVariantsDialog({
 
   function close() {
     setGarment(null);
-    setPrice("");
+    setPrices({});
+    setPriceFill("");
     setError(null);
     onClose();
   }
@@ -87,17 +89,23 @@ export function GenerateVariantsDialog({
     value: g.garment,
     label: `${g.garment} (${g.blank_count})`,
   }));
+  const linked = useMemo(() => {
+    if (!chosen) return [];
+    return (blanks.data ?? []).filter(
+      (blank) => blank.garment?.toLowerCase() === chosen.toLowerCase(),
+    );
+  }, [blanks.data, chosen]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!chosen) return;
-    const selling_price = toCents(price);
-    if (!selling_price || selling_price <= 0) {
-      setError("Give the selling price, like 25.00.");
+    const pricesBody = blankPriceCents(linked, prices);
+    if (!pricesBody) {
+      setError("Give each blank a selling price, like 25.00.");
       return;
     }
     generate.mutate(
-      { garment: chosen, selling_price },
+      { garment: chosen, prices: pricesBody },
       {
         onError: (err) => {
           const field = getApiError(err)?.errors?.[0];
@@ -112,7 +120,7 @@ export function GenerateVariantsDialog({
       open={open}
       onOpenChange={(o) => !o && !generate.isPending && close()}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-lg">
         <form onSubmit={submit} noValidate className="space-y-5">
           <DialogHeader>
             <DialogTitle>Add variants from a garment</DialogTitle>
@@ -143,6 +151,8 @@ export function GenerateVariantsDialog({
                   value={chosen}
                   onValueChange={(v) => {
                     setGarment(v);
+                    setPrices({});
+                    setPriceFill("");
                     setError(null);
                   }}
                   items={items}
@@ -160,22 +170,27 @@ export function GenerateVariantsDialog({
                 </Select>
               </Field>
               <Field>
-                <FieldLabel
-                  htmlFor="generate-price"
-                  className="eyebrow !text-foreground"
-                >
+                <FieldLabel className="eyebrow !text-foreground">
                   Selling price
                 </FieldLabel>
-                <Input
-                  id="generate-price"
-                  value={price}
-                  inputMode="decimal"
-                  onChange={(e) => {
-                    setPrice(e.target.value.replace(/[^\d.,]/g, ""));
+                <BlankPrices
+                  blanks={linked}
+                  prices={prices}
+                  fill={priceFill}
+                  onFill={setPriceFill}
+                  onPrice={(blankId, value) => {
+                    setPrices((current) => ({ ...current, [blankId]: value }));
                     setError(null);
                   }}
-                  placeholder="25.00"
-                  className="h-10"
+                  onUseFill={() => {
+                    if (!priceFill.trim()) return;
+                    setPrices(
+                      Object.fromEntries(
+                        linked.map((blank) => [blank.id, priceFill]),
+                      ),
+                    );
+                    setError(null);
+                  }}
                 />
               </Field>
             </>

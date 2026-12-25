@@ -233,19 +233,44 @@ export const ProductPageResponseSchema = successResponse(
 ).meta({ id: "ProductPageResponse" });
 export type ProductPageResponse = z.infer<typeof ProductPageResponseSchema>;
 
+const VariantSellingPrice = z
+  .int()
+  .positive()
+  .max(100_000_000)
+  .describe("A variant's selling price, in cents");
+
 export const GenerateVariantsBodySchema = z
   .object({
     garment: z.string().trim().min(1).max(60),
-    selling_price: z
-      .int()
-      .positive()
-      .max(100_000_000)
-      .describe("Every new variant's selling price, in cents"),
+    selling_price: VariantSellingPrice.optional().describe(
+      "Every new variant's selling price, in cents. Used when prices is omitted",
+    ),
+    prices: z
+      .array(
+        z.object({
+          blank_id: Uuid,
+          selling_price: VariantSellingPrice,
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe(
+        "Each new variant's selling price, by the blank it is printed on. A blank left out is refused",
+      ),
+  })
+  .superRefine((body, ctx) => {
+    if (body.selling_price == null && !body.prices?.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["selling_price"],
+        message: "Give a selling price, or a price for each blank",
+      });
+    }
   })
   .meta({
     id: "GenerateVariantsBody",
     description:
-      "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped.",
+      "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant.",
   });
 export type GenerateVariantsBody = z.infer<typeof GenerateVariantsBodySchema>;
 

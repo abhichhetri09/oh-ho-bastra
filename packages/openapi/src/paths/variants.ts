@@ -43,7 +43,7 @@ export function registerVariantPaths() {
     tag,
     summary: "Make variants from a garment",
     description:
-      "One variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it.",
+      "One variant per blank of the garment, with the blank's options and stock, its selling price, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it. prices sets each blank's own price; selling_price is one price for every new variant.",
     auth: "admin",
     request: {
       params: z.object({ productID: Uuid }),

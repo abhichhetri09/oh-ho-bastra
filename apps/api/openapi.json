@@ -2082,14 +2082,37 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 100000000,
-            "description": "Every new variant's selling price, in cents"
+            "description": "Every new variant's selling price, in cents. Used when prices is omitted"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "blank_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "selling_price": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 100000000,
+                  "description": "A variant's selling price, in cents"
+                }
+              },
+              "required": [
+                "blank_id",
+                "selling_price"
+              ]
+            },
+            "minItems": 1,
+            "description": "Each new variant's selling price, by the blank it is printed on. A blank left out is refused"
           }
         },
         "required": [
-          "garment",
-          "selling_price"
+          "garment"
         ],
-        "description": "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped."
+        "description": "Makes one variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant."
       },
       "UpdateVariantBody": {
         "type": "object",
@@ -10742,7 +10765,7 @@
           "Variants"
         ],
         "summary": "Make variants from a garment",
-        "description": "One variant per blank of the garment, with the blank's options and stock, the selling price given, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it.",
+        "description": "One variant per blank of the garment, with the blank's options and stock, its selling price, and the product's images. Combinations the product has are skipped; without a default, the first made becomes it. prices sets each blank's own price; selling_price is one price for every new variant.",
         "security": [
           {
             "accessTokenCookie": []

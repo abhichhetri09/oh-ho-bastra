@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { ProductBodySchema, type Product, type ProductBody } from "@repo/types";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -22,17 +24,24 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { adminCreateProduct, adminUpdateProduct } from "@/lib/api/client";
+import {
+  adminCreateProduct,
+  adminGenerateVariants,
+  adminUpdateProduct,
+} from "@/lib/api/client";
 import { getApiError, mapFieldErrors } from "@/lib/api/errors";
 import { friendlyFieldErrors, withoutErrors } from "@/lib/forms";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
 import { categoryPath, orderTree } from "../lib/categories";
 import type { StoredImage } from "../lib/upload";
-import { useCategoryTree } from "../queries";
+import { useAdminBlanks, useAdminGarments, useCategoryTree } from "../queries";
+import { BlankPrices, blankPriceCents } from "./blank-prices";
 import { CategoryDialog, type Editing } from "./category-manager";
 import { ImageManager } from "./image-manager";
 import { Panel } from "./panel";
+
+const NO_GARMENT = "none";
 
 const MAX_FEATURES = 7;
 
@@ -79,11 +88,17 @@ function bodyOf(values: Values, images: StoredImage[]): ProductBody {
   };
 }
 
+type SaveResult = {
+  product: Product;
+  created: number;
+  linkFailed: boolean;
+};
+
 /**
  * Creates a product or edits one. Every field is sent on save (the API's
- * PUT replaces the product). A new product moves to its edit page, where
- * its variants are added: until it has a default variant the store
- * doesn't list it.
+ * PUT replaces the product). A new product can name the garment it is
+ * printed on: Create then adds one variant per blank of that garment.
+ * Until it has a default variant the store doesn't list it.
  */
 export function ProductForm({
   product,
@@ -96,8 +111,13 @@ export function ProductForm({
   const router = useRouter();
   const queryClient = useQueryClient();
   const tree = useCategoryTree();
+  const garments = useAdminGarments();
+  const blanks = useAdminBlanks();
   const [values, setValues] = useState(() => valuesOf(product));
   const [images, setImages] = useState(() => imagesOf(product));
+  const [garment, setGarment] = useState(NO_GARMENT);
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [priceFill, setPriceFill] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
   const [saved, setSaved] = useState(() =>
@@ -126,31 +146,84 @@ export function ProductForm({
     }));
   }, [nodes]);
 
+  const garmentList = garments.data ?? [];
+  const garmentItems = [
+    { value: NO_GARMENT, label: "Not yet" },
+    ...garmentList.map((g) => ({
+      value: g.garment,
+      label: `${g.garment} (${g.blank_count})`,
+    })),
+  ];
+  const linkedBlanks = useMemo(() => {
+    if (garment === NO_GARMENT) return [];
+    return (blanks.data ?? []).filter(
+      (b) => b.garment?.toLowerCase() === garment.toLowerCase(),
+    );
+  }, [blanks.data, garment]);
+  const linking = !product && garment !== NO_GARMENT;
+
   const save = useAdminMutation({
-    mutationFn: async (next: ProductBody) => {
+    mutationFn: async (next: {
+      body: ProductBody;
+      garment: string | null;
+      prices: { blank_id: string; selling_price: number }[] | null;
+    }): Promise<SaveResult> => {
       const { data } = product
         ? await adminUpdateProduct({
             path: { productID: product.id },
-            body: next,
+            body: next.body,
             throwOnError: true,
           })
-        : await adminCreateProduct({ body: next, throwOnError: true });
-      return data.data;
+        : await adminCreateProduct({ body: next.body, throwOnError: true });
+      const saved = data.data;
+      if (!next.garment || !next.prices) {
+        return { product: saved, created: 0, linkFailed: false };
+      }
+      try {
+        const generated = await adminGenerateVariants({
+          path: { productID: saved.id },
+          body: { garment: next.garment, prices: next.prices },
+          throwOnError: true,
+        });
+        return {
+          product: saved,
+          created: generated.data.data.created,
+          linkFailed: false,
+        };
+      } catch {
+        // The product is already saved. Leave it so the variants can be
+        // added from its page instead of creating a second product.
+        return { product: saved, created: 0, linkFailed: true };
+      }
     },
     quietOnFieldErrors: true,
     failure: "Couldn't save the product.",
-    success: product
-      ? "Product saved"
-      : "Product created. Now add its variants.",
+    success: (result) => {
+      if (product) return "Product saved";
+      if (result.linkFailed) return undefined;
+      if (result.created > 0) {
+        return `Product created with ${result.created} variant${
+          result.created === 1 ? "" : "s"
+        }`;
+      }
+      return "Product created. Now add its variants.";
+    },
     invalidate: [
       adminKeys.products(),
       adminKeys.stats(),
       adminKeys.inventory(),
       adminKeys.counts(),
+      adminKeys.blanks(),
     ],
-    onSuccess: (saved) => {
+    onSuccess: (result) => {
+      const saved = result.product;
       setSaved(JSON.stringify(bodyOf(valuesOf(saved), imagesOf(saved))));
       queryClient.setQueryData(adminKeys.product(saved.id), saved);
+      if (result.linkFailed) {
+        toast.error(
+          "The product was saved, but its blanks couldn't be linked. Add them from the variants below.",
+        );
+      }
       if (!product) {
         if (onCreated) onCreated(saved);
         else router.replace(`/admin/products/${saved.id}#variants`);
@@ -174,14 +247,31 @@ export function ProductForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = ProductBodySchema.safeParse(body);
+    const local: Record<string, string> = {};
+    const priced = linking ? blankPriceCents(linkedBlanks, prices) : null;
+    if (linking && !priced) {
+      local.prices = "Give each blank a selling price, like 29 or 29.00";
+    }
     if (!parsed.success) {
-      setErrors(friendlyFieldErrors(parsed.error, labels));
+      setErrors({ ...friendlyFieldErrors(parsed.error, labels), ...local });
+      return;
+    }
+    if (Object.keys(local).length > 0) {
+      setErrors(local);
       return;
     }
     setErrors({});
-    save.mutate(parsed.data, {
-      onError: (error) => setErrors(mapFieldErrors(getApiError(error)?.errors)),
-    });
+    save.mutate(
+      {
+        body: parsed.data,
+        garment: linking ? garment : null,
+        prices: linking ? priced : null,
+      },
+      {
+        onError: (error) =>
+          setErrors(mapFieldErrors(getApiError(error)?.errors)),
+      },
+    );
   }
 
   const imageError = errors.images ?? errors.image_public_ids;
@@ -316,6 +406,95 @@ export function ProductForm({
             )}
           </div>
         </Panel>
+
+        {!product && (
+          <Panel title="Printed on">
+            <div className="space-y-5">
+              <Field>
+                <FieldLabel
+                  htmlFor="product-garment"
+                  className="eyebrow !text-foreground"
+                >
+                  Garment
+                </FieldLabel>
+                {garments.isPending ? (
+                  <p className="text-sm text-muted-foreground">
+                    Loading garments…
+                  </p>
+                ) : garments.isError ? (
+                  <p className="text-sm text-muted-foreground">
+                    The garments couldn&apos;t load.{" "}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => garments.refetch()}
+                    >
+                      Try again
+                    </button>
+                  </p>
+                ) : garmentList.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No garments yet. Add one under{" "}
+                    <Link href="/admin/blanks" className="underline">
+                      Catalog → Blanks
+                    </Link>
+                    , or create the product and add variants later.
+                  </p>
+                ) : (
+                  <Select
+                    value={garment}
+                    onValueChange={(value) => {
+                      if (!value) return;
+                      setGarment(value);
+                      setPrices({});
+                      setPriceFill("");
+                      setErrors((e) => withoutErrors(e, "prices"));
+                    }}
+                    items={garmentItems}
+                  >
+                    <SelectTrigger id="product-garment" className="h-10 w-full">
+                      <SelectValue placeholder="Choose a garment" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {garmentItems.map((g) => (
+                        <SelectItem key={g.value} value={g.value}>
+                          {g.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <FieldDescription className="text-xs">
+                  Choosing a garment links one variant to each of its blanks, so
+                  the print shares that colour and size’s stock.
+                </FieldDescription>
+              </Field>
+
+              {linking && (
+                <BlankPrices
+                  blanks={linkedBlanks}
+                  prices={prices}
+                  fill={priceFill}
+                  error={errors.prices}
+                  onFill={setPriceFill}
+                  onPrice={(blankId, value) => {
+                    setPrices((current) => ({ ...current, [blankId]: value }));
+                    setErrors((e) => withoutErrors(e, "prices"));
+                  }}
+                  onUseFill={() => {
+                    if (!priceFill.trim()) return;
+                    setPrices(
+                      Object.fromEntries(
+                        linkedBlanks.map((blank) => [blank.id, priceFill]),
+                      ),
+                    );
+                    setErrors((e) => withoutErrors(e, "prices"));
+                  }}
+                />
+              )}
+            </div>
+          </Panel>
+        )}
       </div>
 
       <div className="space-y-6 xl:sticky xl:top-24">

@@ -28,7 +28,7 @@ import {
 } from "../db/pool";
 import type { Deps } from "../deps";
 import { pathUuid } from "../http/params";
-import { fail, internal, ok } from "../http/response";
+import { fail, internal, ok, validationFailed } from "../http/response";
 import type { Group } from "../http/router";
 import { parseBody } from "../http/validate";
 import {
@@ -254,11 +254,11 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
 
   /**
    * Makes one variant per blank of a garment, each with the blank's options
-   * and stock, the selling price given, and the product's images. The
-   * blank's purchase cost is not used as the price. Combinations the
-   * product already has are skipped, so it can be run again after the
-   * garment gains a colour. Without a default variant the first one made
-   * becomes it, so the store lists the product.
+   * and stock, its selling price, and the product's images. The blank's
+   * purchase cost is not used as the price. Combinations the product
+   * already has are skipped, so it can be run again after the garment
+   * gains a colour. Without a default variant the first one made becomes
+   * it, so the store lists the product.
    */
   variants.post("/generate", async (req, res) => {
     const productId = pathUuid(
@@ -286,6 +286,22 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
           );
         const existing = await listProductVariantKeys(tx, productId);
         const taken = new Set(existing.map((v) => v.option_combination_key));
+        const priceOf = new Map(
+          (body.prices ?? []).map((row) => [row.blank_id, row.selling_price]),
+        );
+        if (body.prices) {
+          const known = new Set(blanks.map((blank) => blank.id));
+          if (body.prices.some((row) => !known.has(row.blank_id)))
+            throw new Reply(() =>
+              validationFailed(res, [
+                {
+                  code: "INVALID_VALUE",
+                  field: "prices",
+                  message: "A price names a blank that is not in this garment",
+                },
+              ]),
+            );
+        }
         let needsDefault = !existing.some((v) => v.is_default);
         let created = 0;
         for (const blank of blanks) {
@@ -293,6 +309,19 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
           const key = combinationKey(props);
           if (taken.has(key)) continue;
           taken.add(key);
+          const selling_price = body.prices
+            ? (priceOf.get(blank.id) ?? null)
+            : (body.selling_price ?? null);
+          if (selling_price == null)
+            throw new Reply(() =>
+              validationFailed(res, [
+                {
+                  code: "INVALID_VALUE",
+                  field: "prices",
+                  message: "Give a selling price for every blank",
+                },
+              ]),
+            );
           const row = await variantWrite(
             req,
             res,
@@ -308,7 +337,7 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
                 blank_id: blank.id,
                 images: product.images.slice(0, 5),
                 image_public_ids: product.image_public_ids.slice(0, 5),
-                selling_price: body.selling_price,
+                selling_price,
                 offer_price: null,
                 offer_expires_at: null,
                 option_combination_key: key,

@@ -225,6 +225,47 @@ describe("generate variants", () => {
     }
   });
 
+  it("prices each blank on its own", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    await saveGarment(garmentBody(garment, ["Black"]));
+    const product = await printProduct();
+    const blanks = (
+      await http().get("/api/v1/admin/blanks").set("Cookie", admin)
+    ).body.data as { id: string; garment: string | null }[];
+    const mine = blanks.filter(
+      (blank) => blank.garment?.toLowerCase() === garment.toLowerCase(),
+    );
+    expect(mine.length).toBeGreaterThan(1);
+
+    const missing = await generate(product.id, {
+      garment,
+      prices: [{ blank_id: mine[0]!.id, selling_price: 2100 }],
+    });
+    expect(missing.status).toBe(400);
+
+    const prices = mine.map((blank, i) => ({
+      blank_id: blank.id,
+      selling_price: 2000 + i * 100,
+    }));
+    const res = await generate(product.id, { garment, prices });
+    expect(res.status).toBe(201);
+    expect(res.body.data.created).toBe(mine.length);
+
+    const list = await http()
+      .get(`/api/v1/admin/products/${product.id}/variants`)
+      .set("Cookie", admin);
+    const variants = list.body.data as {
+      blank_id: string;
+      selling_price: number;
+    }[];
+    for (const price of prices) {
+      expect(
+        variants.find((variant) => variant.blank_id === price.blank_id)
+          ?.selling_price,
+      ).toBe(price.selling_price);
+    }
+  });
+
   it("404s an unknown garment", async () => {
     const product = await printProduct();
     const res = await generate(product.id, {

@@ -26,7 +26,7 @@ export function useAdminMutation<TVars, TData>({
   onSuccess,
 }: {
   mutationFn: (vars: TVars) => Promise<TData>;
-  success?: string | ((data: TData, vars: TVars) => string);
+  success?: string | ((data: TData, vars: TVars) => string | undefined);
   failure?: string;
   invalidate?: QueryKey[];
   quietOnFieldErrors?: boolean;
@@ -38,9 +38,9 @@ export function useAdminMutation<TVars, TData>({
     onSuccess: async (data, vars) => {
       onSuccess?.(data, vars);
       if (success) {
-        toast.success(
-          typeof success === "string" ? success : success(data, vars),
-        );
+        const message =
+          typeof success === "string" ? success : success(data, vars);
+        if (message) toast.success(message);
       }
       // The storefront's cache: best effort, the admin data matters here.
       void revalidateCatalog().catch(() => undefined);
