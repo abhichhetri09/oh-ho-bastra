@@ -35,6 +35,12 @@ function r2Host():
 
 const imageHost = r2Host();
 
+/** Existing catalog photos still live on Cloudinary until they are re-uploaded. */
+const cloudinaryHost = {
+  protocol: "https" as const,
+  hostname: "res.cloudinary.com",
+};
+
 const nextConfig: NextConfig = {
   // The dev container builds into its own directory: its volume mountpoint
   // is created by Docker as root, which would block host builds of .next.
@@ -56,7 +62,9 @@ const nextConfig: NextConfig = {
   images: {
     // Product images live on R2; Next resizes them. The host is the
     // bucket's public URL (NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL).
-    ...(imageHost && { remotePatterns: [imageHost] }),
+    // Cloudinary stays allowed so photos uploaded before the switch still
+    // render until they are replaced.
+    remotePatterns: [...(imageHost ? [imageHost] : []), cloudinaryHost],
   },
   experimental: {
     // The default scroll handler looks for the new page's first DOM node,

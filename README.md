@@ -251,7 +251,11 @@ product photos, slide pictures and the store logo are stored in a Cloudflare R2 
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost:3000"],
+    "AllowedOrigins": [
+      "http://localhost:3000",
+      "https://ohhobastra.fi",
+      "https://www.ohhobastra.fi"
+    ],
     "AllowedMethods": ["PUT"],
     "AllowedHeaders": ["Content-Type"],
     "ExposeHeaders": ["ETag"],
@@ -259,8 +263,6 @@ product photos, slide pictures and the store logo are stored in a Cloudflare R2 
   }
 ]
 ```
-
-add the production storefront origin as well.
 
 the admin asks `POST /admin/uploads` for a presigned PUT (folder `ohhobastra/products`, valid for an hour) and uploads the file straight to R2. slides only accept pictures from that folder, and deleting a product or slide deletes its objects unless a past order still shows them. `db:seed:catalog` uploads its photos the same way, so it needs R2 set up.
 
