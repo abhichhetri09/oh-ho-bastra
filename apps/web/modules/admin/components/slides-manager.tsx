@@ -39,6 +39,7 @@ import { getApiError, mapFieldErrors } from "@/lib/api/errors";
 import { friendlyFieldErrors, withoutErrors } from "@/lib/forms";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
+import { site } from "@/lib/site";
 import type { StoredImage } from "../lib/upload";
 import { useAdminSlides } from "../queries";
 import { ImageManager } from "./image-manager";
@@ -47,14 +48,15 @@ import { ToggleField } from "./product-form";
 type Editing = { mode: "create" } | { mode: "edit"; slide: AdminHomeSlide };
 
 /**
- * Landing-page slides: add a picture, a title and an optional link, hide
- * one without deleting it, and set the order shoppers see.
+ * Landing-page slides: add a picture and a title, hide one without
+ * deleting it, and set the order shoppers see.
  */
 export function SlidesManager() {
   const slides = useAdminSlides();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<AdminHomeSlide | null>(null);
   const list = slides.data ?? [];
+  const currentHero = list.find((slide) => slide.is_active);
 
   const reorder = useAdminMutation({
     mutationFn: async (ids: string[]) => {
@@ -105,6 +107,33 @@ export function SlidesManager() {
         </Button>
       </div>
 
+      {!slides.isPending && !slides.isError && (
+        <div className="flex flex-col gap-4 rounded-panel border border-border bg-card p-4 sm:flex-row sm:items-center">
+          <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-media bg-muted sm:h-24 sm:w-44">
+            <Image
+              src={currentHero?.image ?? site.hero.image}
+              alt=""
+              fill
+              sizes="176px"
+              className="object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <p className="font-mono text-[0.625rem] tracking-[0.16em] text-muted-foreground uppercase">
+              Current hero
+            </p>
+            <p className="mt-1 truncate text-sm font-medium">
+              {currentHero?.title ?? "Default t-shirt photo"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {currentHero
+                ? "This is the first slide that is on. Move another slide above it to change the hero."
+                : "No slide is on, so the home page uses the default t-shirt photo."}
+            </p>
+          </div>
+        </div>
+      )}
+
       {slides.isPending ? (
         <div className="space-y-3">
           <Skeleton className="h-28 rounded-panel" />
@@ -123,8 +152,8 @@ export function SlidesManager() {
         <div className="rounded-panel border border-border px-6 py-16 text-center">
           <p className="font-serif text-2xl">No slides yet.</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Add a picture for an offer, a custom-print note, or anything else
-            the home page should show under the hero.
+            Add a picture to replace the default t-shirt photo at the top of the
+            home page. Later slides show under it.
           </p>
         </div>
       ) : (
@@ -150,10 +179,11 @@ export function SlidesManager() {
                     {slide.body}
                   </p>
                 )}
-                <p className="mt-1 truncate font-mono text-[0.625rem] text-muted-foreground">
-                  {slide.href ?? "No link"}
-                  {!slide.is_active && " · Hidden"}
-                </p>
+                {(slide.id === currentHero?.id || !slide.is_active) && (
+                  <p className="mt-1 truncate font-mono text-[0.625rem] text-muted-foreground">
+                    {slide.id === currentHero?.id ? "Current hero" : "Hidden"}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <Button
@@ -250,7 +280,6 @@ function SlideForm({
   );
   const [title, setTitle] = useState(slide?.title ?? "");
   const [body, setBody] = useState(slide?.body ?? "");
-  const [href, setHref] = useState(slide?.href ?? "");
   const [active, setActive] = useState(slide?.is_active ?? true);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -281,7 +310,6 @@ function SlideForm({
       image_public_id: image?.public_id,
       title,
       body,
-      href,
       is_active: active,
     });
     if (!parsed.success) {
@@ -291,7 +319,6 @@ function SlideForm({
           image_public_id: "a picture",
           title: "a title",
           body: "a line of copy",
-          href: "a link",
         }),
       );
       return;
@@ -363,24 +390,10 @@ function SlideForm({
           <FieldError>{errors.body}</FieldError>
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor="slide-href">Link</FieldLabel>
-          <Input
-            id="slide-href"
-            value={href}
-            onChange={(e) => {
-              setHref(e.target.value);
-              setErrors((prev) => withoutErrors(prev, "href"));
-            }}
-            placeholder="/shop or /categories/custom-print"
-          />
-          <FieldError>{errors.href}</FieldError>
-        </Field>
-
         <ToggleField
           id="slide-active"
           label="Show on the home page"
-          description="Hidden slides stay here, out of the carousel."
+          description="The first slide that is on becomes the hero. Hidden slides stay here, off the home page."
           checked={active}
           onChange={setActive}
         />

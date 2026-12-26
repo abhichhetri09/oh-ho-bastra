@@ -58,10 +58,14 @@ function isColourOption(name: string, type: OptionType) {
 
 function optionOf(
   variant: AdminVariant,
-  kind: "size" | "colour",
+  kind: "size" | "colour" | "garment",
 ): AdminVariant["options"][number] | undefined {
   return variant.options.find((o) =>
-    kind === "size" ? isSizeName(o.name) : isColourOption(o.name, o.type),
+    kind === "size"
+      ? isSizeName(o.name)
+      : kind === "garment"
+        ? /^garment$/i.test(o.name.trim())
+        : isColourOption(o.name, o.type),
   );
 }
 
@@ -221,6 +225,7 @@ export function VariantsPanel({
               <TableHead className="w-14 pl-5">
                 <span className="sr-only">Photo</span>
               </TableHead>
+              <TableHead>Garment</TableHead>
               <TableHead>Colour</TableHead>
               <TableHead>Size</TableHead>
               <TableHead>SKU</TableHead>
@@ -254,6 +259,9 @@ export function VariantsPanel({
                       />
                     )}
                   </span>
+                </TableCell>
+                <TableCell>
+                  <OptionValue option={optionOf(variant, "garment")} />
                 </TableCell>
                 <TableCell>
                   <OptionValue option={optionOf(variant, "colour")} />

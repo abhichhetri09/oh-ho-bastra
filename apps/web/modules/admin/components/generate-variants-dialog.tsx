@@ -28,13 +28,6 @@ import { adminKeys } from "../keys";
 import { useAdminBlanks, useAdminGarments, useAdminVariants } from "../queries";
 import { BlankPrices, blankPriceCents } from "./blank-prices";
 
-/** Sorted name=value pairs, the same key the API skips a combination by. */
-const blankKey = (options: { name: string; value: string }[]) =>
-  options
-    .map((option) => `${option.name}=${option.value}`)
-    .sort()
-    .join("|");
-
 /**
  * Makes a product's variants from a garment: one per chosen colour and
  * size, each on its blank, at that blank's selling price.
@@ -106,21 +99,14 @@ export function GenerateVariantsDialog({
     );
   }, [blanks.data, chosen]);
   const locked = useMemo(() => {
-    const held = new Set<string>();
     const blankIds = new Set(
       (variants.data ?? [])
         .map((variant) => variant.blank_id)
         .filter((id): id is string => id != null),
     );
-    const keys = new Set(
-      (variants.data ?? []).map((variant) => variant.option_combination_key),
+    return new Set(
+      linked.filter((blank) => blankIds.has(blank.id)).map((blank) => blank.id),
     );
-    for (const blank of linked) {
-      if (blankIds.has(blank.id) || keys.has(blankKey(blank.options))) {
-        held.add(blank.id);
-      }
-    }
-    return held;
   }, [linked, variants.data]);
   const chosenBlanks = linked.filter(
     (blank) => !locked.has(blank.id) && picked[blank.id] !== false,

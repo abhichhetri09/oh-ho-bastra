@@ -29,13 +29,6 @@ export type GarmentLink = {
   prices: { blank_id: string; selling_price: number }[];
 };
 
-/** Sorted name=value pairs, the same key the API skips a combination by. */
-export const blankKey = (options: { name: string; value: string }[]) =>
-  options
-    .map((option) => `${option.name}=${option.value}`)
-    .sort()
-    .join("|");
-
 export function newGarmentDraft(garment = NO_GARMENT): GarmentDraft {
   return {
     id: crypto.randomUUID(),
@@ -63,51 +56,34 @@ function chosenBlanks(
   );
 }
 
-function heldLock(
-  blanks: AdminBlank[],
-  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
-) {
-  const locked = new Set<string>();
-  const taken = new Set(held.keys);
-  for (const blank of blanks) {
-    if (held.blankIds.has(blank.id) || taken.has(blankKey(blank.options))) {
-      locked.add(blank.id);
-      taken.add(blankKey(blank.options));
-    }
-  }
-  return { locked, taken };
+function heldLock(held: { blankIds: ReadonlySet<string> }) {
+  return new Set(held.blankIds);
 }
 
 function claimDraft(
   draft: GarmentDraft,
   blanks: AdminBlank[],
   locked: Set<string>,
-  taken: Set<string>,
 ) {
   for (const blank of chosenBlanks(draft, blanks, locked)) {
     locked.add(blank.id);
-    taken.add(blankKey(blank.options));
-  }
-  for (const blank of blanks) {
-    if (taken.has(blankKey(blank.options))) locked.add(blank.id);
   }
 }
 
 /**
  * Blanks the product already has, plus blanks an earlier garment row has
- * already ticked for the same colour and size. A later row does not take
- * a combination away from the row above it.
+ * already ticked. The same colour and size on another garment stays open.
  */
 export function lockedBlanks(
   blanks: AdminBlank[],
   drafts: GarmentDraft[],
-  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
+  held: { blankIds: ReadonlySet<string> },
   exceptId?: string,
 ) {
-  const { locked, taken } = heldLock(blanks, held);
+  const locked = heldLock(held);
   for (const draft of drafts) {
     if (draft.id === exceptId) break;
-    claimDraft(draft, blanks, locked, taken);
+    claimDraft(draft, blanks, locked);
   }
   return locked;
 }
@@ -116,20 +92,18 @@ export function lockedBlanks(
 export function blankLockNotes(
   blanks: AdminBlank[],
   drafts: GarmentDraft[],
-  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
+  held: { blankIds: ReadonlySet<string> },
   exceptId?: string,
 ) {
   const notes: Record<string, string> = {};
-  const onProduct = heldLock(blanks, held);
-  for (const id of onProduct.locked) notes[id] = "Already added";
-  const locked = new Set(onProduct.locked);
-  const taken = new Set(onProduct.taken);
+  for (const id of held.blankIds) notes[id] = "Already added";
+  const locked = heldLock(held);
   for (const draft of drafts) {
     if (draft.id === exceptId) break;
-    claimDraft(draft, blanks, locked, taken);
+    claimDraft(draft, blanks, locked);
   }
   for (const id of locked) {
-    notes[id] ??= "Same colour and size";
+    notes[id] ??= "Already chosen";
   }
   return notes;
 }
@@ -138,10 +112,10 @@ export function blankLockNotes(
 export function garmentLinks(
   drafts: GarmentDraft[],
   blanks: AdminBlank[],
-  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> },
+  held: { blankIds: ReadonlySet<string> },
 ): { links: GarmentLink[] } | { error: string } {
   const links: GarmentLink[] = [];
-  const seen = new Set(held.keys);
+  const seen = new Set(held.blankIds);
   for (const draft of drafts) {
     if (!draft.garment || draft.garment === NO_GARMENT) continue;
     const locked = lockedBlanks(blanks, drafts, held, draft.id);
@@ -150,13 +124,10 @@ export function garmentLinks(
       return { error: "Choose at least one colour and size" };
     }
     for (const blank of chosen) {
-      const key = blankKey(blank.options);
-      if (seen.has(key)) {
-        return {
-          error: "Two chosen blanks use the same colour and size",
-        };
+      if (seen.has(blank.id)) {
+        return { error: "The same blank is chosen twice" };
       }
-      seen.add(key);
+      seen.add(blank.id);
     }
     const prices = blankPriceCents(chosen, draft.prices);
     if (!prices) {
@@ -189,7 +160,7 @@ export function GarmentLinks({
   drafts: GarmentDraft[];
   garments: { garment: string; blank_count: number }[];
   blanks: AdminBlank[];
-  held: { blankIds: ReadonlySet<string>; keys: ReadonlySet<string> };
+  held: { blankIds: ReadonlySet<string> };
   error?: string;
   loading: boolean;
   failed: boolean;

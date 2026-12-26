@@ -211,11 +211,12 @@ export async function setVariantPrice(db: Queryable, p: SetVariantPriceParams): 
   return (rows[0] as ProductVariant | undefined) ?? null;
 }
 
-// Every variant's combination, active or not, and whether it is the default.
-export const listProductVariantKeysSql = "SELECT option_combination_key, is_default FROM product_variants\nWHERE product_id = $1";
+// Every variant's combination and blank, active or not, and whether it is the default.
+export const listProductVariantKeysSql = "SELECT option_combination_key, blank_id, is_default FROM product_variants\nWHERE product_id = $1";
 
 export interface ListProductVariantKeysRow {
   option_combination_key: string;
+  blank_id: string | null;
   is_default: boolean;
 }
 

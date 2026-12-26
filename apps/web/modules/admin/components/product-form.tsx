@@ -163,10 +163,7 @@ export function ProductForm({
         .map((variant) => variant.blank_id)
         .filter((id): id is string => id != null),
     );
-    const keys = new Set(
-      (variants.data ?? []).map((variant) => variant.option_combination_key),
-    );
-    return { blankIds, keys };
+    return { blankIds };
   }, [variants.data]);
   const linking =
     !product &&

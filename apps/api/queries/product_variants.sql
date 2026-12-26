@@ -133,6 +133,6 @@ WHERE id = @id AND product_id = @product_id
 RETURNING *;
 
 -- name: ListProductVariantKeys :many
--- Every variant's combination, active or not, and whether it is the default.
-SELECT option_combination_key, is_default FROM product_variants
+-- Every variant's combination and blank, active or not, and whether it is the default.
+SELECT option_combination_key, blank_id, is_default FROM product_variants
 WHERE product_id = $1;

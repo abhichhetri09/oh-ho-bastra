@@ -187,7 +187,48 @@ describe("generate variants", () => {
     }
   });
 
-  it("skips combinations the product has, and keeps its default", async () => {
+  it("keeps the same colour and size from another garment", async () => {
+    const tee = `Tee ${randomUUID().slice(0, 6)}`;
+    const hoodie = `Hoodie ${randomUUID().slice(0, 6)}`;
+    await saveGarment(garmentBody(tee, ["Black"]));
+    await saveGarment(garmentBody(hoodie, ["Black"]));
+    const product = await printProduct();
+
+    const first = await generate(product.id, {
+      garment: tee,
+      selling_price: 2500,
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.data).toEqual({ created: 3, skipped: 0 });
+
+    const second = await generate(product.id, {
+      garment: hoodie,
+      selling_price: 3200,
+    });
+    expect(second.status).toBe(201);
+    expect(second.body.data).toEqual({ created: 3, skipped: 0 });
+
+    const list = await http()
+      .get(`/api/v1/admin/products/${product.id}/variants`)
+      .set("Cookie", admin);
+    const variants = list.body.data as {
+      option_combination_key: string;
+      options: { name: string; value: string }[];
+    }[];
+    expect(variants).toHaveLength(6);
+    expect(
+      variants.filter((variant) =>
+        variant.options.some(
+          (option) => option.name === "Garment" && option.value === hoodie,
+        ),
+      ),
+    ).toHaveLength(3);
+    expect(
+      new Set(variants.map((variant) => variant.option_combination_key)).size,
+    ).toBe(6);
+  });
+
+  it("skips blanks the product has, and keeps its default", async () => {
     const garment = `Tee ${randomUUID().slice(0, 6)}`;
     await saveGarment(garmentBody(garment, ["Black"]));
     const { product } = await makeVariant(db);

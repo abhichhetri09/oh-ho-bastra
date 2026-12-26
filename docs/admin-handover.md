@@ -44,7 +44,7 @@ Set things up in this order the first time:
 4. Under **Images**, choose **Add images** or drop the files in. Wait until uploading finishes. Use the arrows to put the cover first. Remove a photo with the cross.
 5. Under **Features**, add up to 7 short lines, such as the fabric. These show under the description. This step is optional.
 6. Under **Organisation**, choose the **Category**. **New category** creates one without leaving the page.
-7. Under **Printed on**, choose the **Garment** this design is printed on. Tick the colours and sizes to add, then enter a **Selling price** for each ticked blank. **Select all** turns every blank on or off. **Use price for all** fills the ticked boxes, and you can change any of them after that. **Add another garment** adds a second garment the same way. Each garment list shows every garment. A colour and size already ticked on the garment above is marked **Same colour and size** and stays with that garment. Create then adds one variant for each ticked blank, linked to that blank. Leave **Not yet** if you will add variants after the product is saved.
+7. Under **Printed on**, choose the **Garment** this design is printed on. Tick the colours and sizes to add, then enter a **Selling price** for each ticked blank. **Select all** turns every blank on or off. **Use price for all** fills the ticked boxes, and you can change any of them after that. **Add another garment** adds a second garment the same way. Each garment list shows every garment. The same colour and size on another garment is a different blank, so it can be ticked too. A blank already ticked on the garment above is marked **Already chosen**. Create then adds one variant for each ticked blank, linked to that blank. Leave **Not yet** if you will add variants after the product is saved.
 8. Under **Visibility**:
    - Leave **Active** on if the product should be shown and sold.
    - Turn **Featured** on if it should be picked for the home page.
@@ -206,13 +206,13 @@ Switch a code off to stop it without deleting it. A code that has been used cann
 
 ### Home slides
 
-**Store → Home slides** holds the pictures under the home page hero. Shoppers see the slides that are on, in the order shown. The home page holds up to 8.
+**Store → Home slides** holds the home page pictures. The first slide that is on is the hero picture. Later slides that are on show under it. With none on, the home page uses the default t-shirt photo. The home page holds up to 8.
 
 1. Choose **Add slide**.
 2. Add one wide picture.
-3. Enter the title, an optional line of copy, and an optional link such as `/shop`.
+3. Enter the title and an optional line of copy.
 4. Leave **Show on the home page** on, then save.
-5. Use the arrows to change the order. Turn a slide off to keep it without showing it.
+5. Use the arrows to change the order. The slide marked **Current hero** is the picture shoppers see at the top. Turn a slide off to keep it without showing it.
 
 ### Settings
 

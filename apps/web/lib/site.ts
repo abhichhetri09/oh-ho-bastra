@@ -41,9 +41,8 @@ export const site = {
     title: ["Not just tees.", "Your statement."],
     body: "Heavyweight essentials, original streetwear and custom prints made to stand out.",
     cta: { label: "Shop all", href: "/shop" },
-    image: `${IMG}/hero-model.jpg`,
-    imageAlt:
-      "A man in sunglasses and an oversized black OH : HO !! Bastra tee against a sunlit concrete wall",
+    image: `${IMG}/tshirt.jpeg`,
+    imageAlt: "Olive, white and black OH : HO !! Bastra tees on wooden hangers",
   },
   // The category tiles come from the store's own categories (the three
   // biggest with products); these photos stand in for one without any.

@@ -288,17 +288,14 @@ export const GenerateVariantsBodySchema = z
   .meta({
     id: "GenerateVariantsBody",
     description:
-      "Makes one variant per chosen blank of the garment, with the blank's options and stock, the selling price given, and the product's images. blank_ids picks the blanks; omitted, every blank of the garment is used. Combinations the product already has are skipped. prices sets each blank's own selling price; selling_price is the same price for every new variant.",
+      "Makes one variant per chosen blank of the garment, with the blank's options, its garment, its stock, the selling price given, and the product's images. blank_ids picks the blanks; omitted, every blank of the garment is used. A blank the product already has is skipped. The same colour and size from another garment is kept. prices sets each blank's own selling price; selling_price is the same price for every new variant.",
   });
 export type GenerateVariantsBody = z.infer<typeof GenerateVariantsBodySchema>;
 
 export const GenerateVariantsResponseSchema = successResponse(
   z.object({
     created: z.int().nonnegative(),
-    skipped: z
-      .int()
-      .nonnegative()
-      .describe("Combinations the product already had"),
+    skipped: z.int().nonnegative().describe("Blanks the product already had"),
   }),
 ).meta({ id: "GenerateVariantsResponse" });
 export type GenerateVariantsResponse = z.infer<

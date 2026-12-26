@@ -10,7 +10,7 @@ export default function AdminSlidesPage() {
       <AdminPageHeader
         eyebrow="Store"
         title="Home slides"
-        description="Pictures on the landing page, under the hero: offer banners, custom-print notes, and similar. Shoppers see the ones that are on, in this order."
+        description="The first slide that is on is the hero picture. Later slides that are on show under it. With none on, the home page uses the default t-shirt photo."
       />
       <SlidesManager />
     </>

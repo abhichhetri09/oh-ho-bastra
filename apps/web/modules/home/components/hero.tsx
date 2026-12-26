@@ -10,13 +10,20 @@ import { site } from "@/lib/site";
  * hydration; the image only animates transform, so it doesn't delay the
  * LCP. The whole banner links to the shop, as a campaign banner does.
  */
-export function Hero() {
+export function Hero({
+  image,
+  alt,
+}: {
+  /** The current home-slide picture. Left out, the default t-shirt photo. */
+  image?: string;
+  alt?: string;
+}) {
   const { hero } = site;
   return (
     <section className="relative h-[78svh] min-h-112 overflow-hidden bg-[oklch(0.12_0_0)] sm:h-[86svh]">
       <Image
-        src={hero.image}
-        alt={hero.imageAlt}
+        src={image ?? hero.image}
+        alt={alt ?? hero.imageAlt}
         fill
         preload
         sizes="100vw"

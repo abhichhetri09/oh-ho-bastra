@@ -31,13 +31,10 @@ const blanks = [
   blank("classis-grey", "Classis", "Grey", "S"),
 ];
 
-const none = {
-  blankIds: new Set<string>(),
-  keys: new Set<string>(),
-};
+const none = { blankIds: new Set<string>() };
 
 describe("garment rows", () => {
-  test("a later garment keeps the first garment's shared sizes", () => {
+  test("a later garment keeps its own colour and size", () => {
     const first = { ...newGarmentDraft("Test"), id: "first" };
     const second = { ...newGarmentDraft("Classis"), id: "second" };
     const drafts = [first, second];
@@ -45,16 +42,29 @@ describe("garment rows", () => {
     expect([...lockedBlanks(blanks, drafts, none, "first")]).toEqual([]);
     expect(
       lockedBlanks(blanks, drafts, none, "second").has("classis-black"),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       lockedBlanks(blanks, drafts, none, "second").has("classis-grey"),
     ).toBe(false);
     expect(
       blankLockNotes(blanks, drafts, none, "second")["classis-black"],
-    ).toBe("Same colour and size");
+    ).toBe(undefined);
   });
 
-  test("create links the first garment's sizes and the second garment's other sizes", () => {
+  test("the same garment twice locks a blank already chosen above", () => {
+    const first = { ...newGarmentDraft("Test"), id: "first" };
+    const second = { ...newGarmentDraft("Test"), id: "second" };
+    const drafts = [first, second];
+
+    expect(lockedBlanks(blanks, drafts, none, "second").has("test-black")).toBe(
+      true,
+    );
+    expect(blankLockNotes(blanks, drafts, none, "second")["test-black"]).toBe(
+      "Already chosen",
+    );
+  });
+
+  test("create links the same colour and size from both garments", () => {
     const first = {
       ...newGarmentDraft("Test"),
       id: "first",
@@ -63,7 +73,7 @@ describe("garment rows", () => {
     const second = {
       ...newGarmentDraft("Classis"),
       id: "second",
-      prices: { "classis-grey": "31" },
+      prices: { "classis-black": "31", "classis-grey": "31" },
     };
     expect(garmentLinks([first, second], blanks, none)).toEqual({
       links: [
@@ -77,8 +87,11 @@ describe("garment rows", () => {
         },
         {
           garment: "Classis",
-          blank_ids: ["classis-grey"],
-          prices: [{ blank_id: "classis-grey", selling_price: 3100 }],
+          blank_ids: ["classis-black", "classis-grey"],
+          prices: [
+            { blank_id: "classis-black", selling_price: 3100 },
+            { blank_id: "classis-grey", selling_price: 3100 },
+          ],
         },
       ],
     });

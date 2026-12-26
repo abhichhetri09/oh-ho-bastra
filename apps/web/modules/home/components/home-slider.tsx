@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { HomeSlide } from "@repo/types";
 import { cn } from "@/lib/utils";
@@ -12,7 +11,7 @@ const AUTO_MS = 6000;
 /**
  * The landing-page carousel: offer banners, custom-print notes, and similar
  * pictures the admin added. One slide fills the frame; several rotate, with
- * arrows and dots. A slide with a link is clickable as a whole.
+ * arrows and dots.
  */
 export function HomeSlider({ slides }: { slides: HomeSlide[] }) {
   const [index, setIndex] = useState(0);
@@ -70,19 +69,7 @@ export function HomeSlider({ slides }: { slides: HomeSlide[] }) {
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      {slide.href ? (
-        slide.href.startsWith("/") ? (
-          <Link href={slide.href} className="absolute inset-0">
-            {frame}
-          </Link>
-        ) : (
-          <a href={slide.href} className="absolute inset-0">
-            {frame}
-          </a>
-        )
-      ) : (
-        <div className="absolute inset-0">{frame}</div>
-      )}
+      <div className="absolute inset-0">{frame}</div>
 
       {count > 1 && (
         <>

@@ -90,6 +90,23 @@ export const combinationKey = (props: { name: string; value: string }[]) =>
     .join("|");
 
 /**
+ * A generated variant keeps the blank's colour and size, and the garment
+ * name, so two garments can share a colour and size on one product.
+ */
+function blankProps(
+  options: VariantProperty[],
+  garment: string | null,
+): VariantProperty[] {
+  if (
+    !garment ||
+    options.some((option) => option.name.toLowerCase() === "garment")
+  ) {
+    return options;
+  }
+  return [...options, { name: "Garment", value: garment, type: "text" }];
+}
+
+/**
  * Ends a transaction early with a response: thrown inside withTx so the
  * transaction rolls back, then sent by the handler.
  */
@@ -254,10 +271,11 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
 
   /**
    * Makes one variant per chosen blank of a garment, each with the blank's
-   * options and stock, its selling price, and the product's images. The
-   * blank's purchase cost is not used as the price. Combinations the
-   * product already has are skipped, so it can be run again after the
-   * garment gains a colour. Without a default variant the first one made
+   * colour, size and garment, its stock, its selling price, and the
+   * product's images. The blank's purchase cost is not used as the price.
+   * A blank the product already has is skipped, so it can be run again
+   * after the garment gains a colour. The same colour and size from
+   * another garment is kept. Without a default variant the first one made
    * becomes it, so the store lists the product.
    */
   variants.post("/generate", async (req, res) => {
@@ -286,6 +304,11 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
           );
         const existing = await listProductVariantKeys(tx, productId);
         const taken = new Set(existing.map((v) => v.option_combination_key));
+        const linked = new Set(
+          existing
+            .map((v) => v.blank_id)
+            .filter((id): id is string => id != null),
+        );
         const priceOf = new Map(
           (body.prices ?? []).map((row) => [row.blank_id, row.selling_price]),
         );
@@ -320,10 +343,15 @@ export function adminVariantRoutes(variants: Group, deps: Deps) {
         let needsDefault = !existing.some((v) => v.is_default);
         let created = 0;
         for (const blank of chosen) {
-          const props = blank.options as VariantProperty[];
+          if (linked.has(blank.id)) continue;
+          const props = blankProps(
+            blank.options as VariantProperty[],
+            blank.garment,
+          );
           const key = combinationKey(props);
           if (taken.has(key)) continue;
           taken.add(key);
+          linked.add(blank.id);
           const selling_price = body.prices
             ? (priceOf.get(blank.id) ?? null)
             : (body.selling_price ?? null);

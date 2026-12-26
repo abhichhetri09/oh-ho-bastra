@@ -26,8 +26,9 @@ export const metadata: Metadata = {
 const RAIL = 12;
 
 /**
- * The landing page, top to bottom: hero banner, home slides, best sellers,
- * categories, new arrivals, the brand strip, the standard, and the story.
+ * The landing page, top to bottom: hero banner, later home slides, best
+ * sellers, categories, new arrivals, the brand strip, the standard, and
+ * the story. The first slide that is on is the hero picture.
  */
 export default async function LandingPage() {
   const [featured, newest, collections, slides] = await Promise.all([
@@ -38,6 +39,8 @@ export default async function LandingPage() {
   ]);
   const newArrivals = (newest?.data.products ?? []).slice(0, RAIL);
   // Topped up with the newest tees while too few are featured.
+  const heroSlide = slides[0];
+  const laterSlides = slides.slice(1);
   const bestSellers = [
     ...new Map(
       [...(featured?.data.products ?? []), ...newArrivals].map(
@@ -49,9 +52,9 @@ export default async function LandingPage() {
   return (
     <div className="space-y-20 pb-20 sm:space-y-28 sm:pb-28">
       <JsonLd data={storeLd(siteUrl())} />
-      <Hero />
+      <Hero image={heroSlide?.image} alt={heroSlide?.title} />
 
-      {slides.length > 0 && <HomeSlider slides={slides} />}
+      {laterSlides.length > 0 && <HomeSlider slides={laterSlides} />}
 
       {bestSellers.length > 0 && (
         <section className="container-page">
