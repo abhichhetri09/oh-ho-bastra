@@ -199,13 +199,10 @@ export function GarmentLinks({
   onRetry: () => void;
   onChange: (drafts: GarmentDraft[]) => void;
 }) {
-  const chosen = drafts.filter(
-    (draft) => draft.garment && draft.garment !== NO_GARMENT,
-  );
   const unfinished = drafts.some(
     (draft) => !draft.garment || draft.garment === NO_GARMENT,
   );
-  const canAdd = !unfinished && chosen.length < garments.length;
+  const canAdd = !unfinished;
 
   function update(id: string, patch: Partial<GarmentDraft>) {
     onChange(
@@ -233,25 +230,14 @@ export function GarmentLinks({
   return (
     <div className="space-y-6">
       {drafts.map((draft, index) => {
-        const taken = new Set(
-          drafts
-            .filter((other) => other.id !== draft.id)
-            .map((other) => other.garment),
-        );
         const items = [
           ...(allowNone && index === 0
             ? [{ value: NO_GARMENT, label: "Not yet" }]
             : []),
-          ...garments
-            .filter(
-              (garment) =>
-                garment.garment === draft.garment ||
-                !taken.has(garment.garment),
-            )
-            .map((garment) => ({
-              value: garment.garment,
-              label: `${garment.garment} (${garment.blank_count})`,
-            })),
+          ...garments.map((garment) => ({
+            value: garment.garment,
+            label: `${garment.garment} (${garment.blank_count})`,
+          })),
         ];
         const linked = blanksOf(blanks, draft.garment);
         const locked = lockedBlanks(blanks, drafts, held, draft.id);
