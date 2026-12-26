@@ -4,7 +4,6 @@ import type {
   ProductDetail,
   StorefrontVariant,
 } from "@repo/types";
-import { cloudinaryJpeg } from "@/lib/cloudinary";
 import {
   breadcrumbLd,
   categoryCrumbs,
@@ -280,14 +279,4 @@ describe("metaDescription", () => {
   test("cuts a single long word mid-word", () => {
     expect(metaDescription("x".repeat(50), 20)).toBe(`${"x".repeat(19)}…`);
   });
-});
-
-test("cloudinaryJpeg crops after existing transformations", () => {
-  const base = "https://res.cloudinary.com/demo/image/upload";
-  expect(cloudinaryJpeg(`${base}/c_fill,ar_4:5/samples/a.jpg`, 504, 630)).toBe(
-    `${base}/c_fill,ar_4:5/c_fill,g_auto,w_504,h_630,f_jpg,q_auto/samples/a.jpg`,
-  );
-  expect(cloudinaryJpeg("https://img.example/a.jpg", 504, 630)).toBe(
-    "https://img.example/a.jpg",
-  );
 });

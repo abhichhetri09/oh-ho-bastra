@@ -11,8 +11,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import type { UploadSignature } from "@repo/types";
-import { adminSignUpload } from "@/lib/api/client";
+import { adminCreateUpload } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 import {
@@ -28,7 +27,7 @@ type Upload = { id: string; name: string; preview: string; progress: number };
 /**
  * An ordered set of images (the first is the cover): upload by picking or
  * dropping files, reorder with the arrows, remove. Files go straight to
- * Cloudinary with a signature from the API. `library` offers images that
+ * R2 with a presigned URL from the API. `library` offers images that
  * already exist (a product's, for its variants) to add without uploading.
  */
 export function ImageManager({
@@ -84,18 +83,6 @@ export function ImageManager({
     if (accepted.length === 0) return;
     inFlight.current += accepted.length;
 
-    let signature: UploadSignature;
-    try {
-      const { data } = await adminSignUpload({ throwOnError: true });
-      signature = data.data;
-    } catch (error) {
-      inFlight.current -= accepted.length;
-      toast.error(
-        getApiError(error)?.message ?? "Uploads aren't available right now.",
-      );
-      return;
-    }
-
     const batch = accepted.map((file) => ({
       file,
       upload: {
@@ -110,7 +97,18 @@ export function ImageManager({
     await Promise.all(
       batch.map(async ({ file, upload }) => {
         try {
-          const image = await uploadImage(file, signature, (progress) =>
+          const { data } = await adminCreateUpload({
+            body: {
+              content_type: file.type as
+                | "image/jpeg"
+                | "image/png"
+                | "image/webp"
+                | "image/avif",
+              content_length: file.size,
+            },
+            throwOnError: true,
+          });
+          const image = await uploadImage(file, data.data, (progress) =>
             setUploads((u) =>
               u.map((x) => (x.id === upload.id ? { ...x, progress } : x)),
             ),
@@ -118,7 +116,7 @@ export function ImageManager({
           onChange((current) => [...current, image].slice(0, max));
         } catch (error) {
           toast.error(
-            `${file.name}: ${error instanceof Error ? error.message : "the upload failed"}`,
+            `${file.name}: ${getApiError(error)?.message ?? (error instanceof Error ? error.message : "the upload failed")}`,
           );
         } finally {
           inFlight.current -= 1;

@@ -10,7 +10,7 @@ import { createGuestUser, createUser, type User } from "../src/db/gen";
 import { createPool, type Pool } from "../src/db/pool";
 import { CheckoutService } from "../src/checkout/service";
 import type { Deps } from "../src/deps";
-import type { Cloudinary } from "../src/services/cloudinary";
+import type { ImageStore } from "../src/services/r2";
 import { testDatabaseUrl } from "./db-url";
 
 process.env.LOG_LEVEL ??= "silent";
@@ -43,7 +43,7 @@ export function setupTestApp(overrides: Partial<Deps> = {}) {
   const deps: Deps = {
     cfg,
     db,
-    cloudinary: fakeCloudinary(),
+    images: fakeImages(),
     payments: null,
     checkout: new CheckoutService(db, null, cfg.frontendUrl),
     mailer: null,
@@ -61,22 +61,22 @@ export function setupTestApp(overrides: Partial<Deps> = {}) {
   return { app, routes, db, cfg, deps, http: () => request(app) };
 }
 
-/** A Cloudinary that signs with a fixed secret and deletes nothing. */
-export function fakeCloudinary(): Cloudinary & { deleted: string[] } {
+/** An image store that hands out fixed URLs and records deletes. */
+export function fakeImages(): ImageStore & { deleted: string[] } {
   const deleted: string[] = [];
   return {
     deleted,
-    signUpload: (folder, timestamp) => ({
-      cloud_name: "test-cloud",
-      api_key: "key-123",
-      allowed_formats: "jpg,png,webp,avif",
-      folder,
-      timestamp,
-      signature: "test-signature",
+    createUpload: async (contentType) => ({
+      upload_url: "https://r2.test/upload",
+      url: "https://images.test/ohhobastra/products/upload.jpg",
+      public_id: "ohhobastra/products/upload.jpg",
+      content_type: contentType,
+      expires_in: 3600,
     }),
     owns: (url, publicId) =>
-      url.startsWith("https://res.cloudinary.com/test-cloud/image/upload/") &&
-      url.includes(`/${publicId}.`),
+      publicId.startsWith("ohhobastra/products/") &&
+      (url === `https://images.test/${publicId}` ||
+        url === `https://images.test/${publicId}.jpg`),
     deleteImage: async (publicId) => {
       deleted.push(publicId);
     },

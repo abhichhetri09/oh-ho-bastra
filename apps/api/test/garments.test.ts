@@ -34,7 +34,7 @@ async function printProduct() {
     category_id: null,
     description: null,
     features: [],
-    images: ["https://res.cloudinary.com/x/image/upload/m.jpg"],
+    images: ["https://images.test/m.jpg"],
     image_public_ids: ["m"],
     is_active: true,
     is_featured: false,

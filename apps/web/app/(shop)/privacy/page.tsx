@@ -114,7 +114,7 @@ export default function PrivacyPage() {
                   <strong>Resend</strong>, to send order and account emails
                 </li>
                 <li>
-                  <strong>Cloudinary</strong>, to store and serve images
+                  <strong>Cloudflare</strong>, to store and serve images
                 </li>
                 <li>
                   <strong>Google</strong>, for &quot;Continue with Google&quot;

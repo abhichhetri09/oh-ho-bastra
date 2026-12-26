@@ -2,6 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { MARK_PATH, MARK_VIEWBOX } from "@/components/brand/logo-mark";
 import { site } from "@/lib/site";
 
@@ -51,14 +52,24 @@ function loadFonts(): Promise<Font[]> {
   return fonts;
 }
 
-/** A photo as a data URL, or null when it can't be fetched in time. */
+/**
+ * A photo cropped to the card, as a JPEG data URL. next/og can't read
+ * WebP or AVIF, so every format is converted here. Null when the fetch
+ * or the conversion fails.
+ */
 async function photo(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    const type = res.headers.get("content-type") ?? "";
-    if (!res.ok || !/^image\/(jpeg|png)/.test(type)) return null;
-    const data = Buffer.from(await res.arrayBuffer()).toString("base64");
-    return `data:${type};base64,${data}`;
+    if (!res.ok) return null;
+    const jpeg = await sharp(Buffer.from(await res.arrayBuffer()))
+      .rotate()
+      .resize(PHOTO_WIDTH, SHARE_SIZE.height, {
+        fit: "cover",
+        position: "attention",
+      })
+      .jpeg({ quality: 80 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   } catch {
     return null;
   }
@@ -120,7 +131,7 @@ export type ShareCard = {
   detail?: string;
   /** Struck through after detail: the price before an offer. */
   was?: string;
-  /** Cloudinary JPEG, already cropped to 504 × 630 (cloudinaryJpeg). */
+  /** The product or collection photo; cropped to 504 × 630 when drawn. */
   image: string | null;
 };
 

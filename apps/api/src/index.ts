@@ -15,7 +15,7 @@ import { EmailWorker } from "./emails/worker";
 import { startBackgroundJobs } from "./jobs";
 import { log } from "./log";
 import { flushSentry, initSentry } from "./sentry";
-import { createCloudinary } from "./services/cloudinary";
+import { createImageStore } from "./services/r2";
 import { createPayments } from "./services/payments";
 
 async function main() {
@@ -57,7 +57,7 @@ async function main() {
   const deps: Deps = {
     cfg,
     db,
-    cloudinary: createCloudinary(cfg),
+    images: createImageStore(cfg),
     payments,
     checkout: new CheckoutService(db, payments, cfg.frontendUrl),
     mailer,

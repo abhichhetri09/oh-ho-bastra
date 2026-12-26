@@ -255,7 +255,7 @@ export async function adminListVariants(db: Queryable, product_id: string): Prom
   return rows as AdminListVariantsRow[];
 }
 
-// The Cloudinary ids of a product's and its variants' images (for
+// The storage keys of a product's and its variants' images (for
 // cleaning up after a delete).
 export const listProductImagesSql = "SELECT unnest(p.images)::text AS url, unnest(p.image_public_ids)::text AS public_id\nFROM products p WHERE p.id = $1\nUNION ALL\nSELECT unnest(v.images)::text, unnest(v.image_public_ids)::text\nFROM product_variants v WHERE v.product_id = $1";
 

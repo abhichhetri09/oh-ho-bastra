@@ -14,6 +14,8 @@
     "sqlc": "sqlc generate && tsx scripts/sqlc-ts.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@repo/types": "workspace:*",
     "@sentry/node": "^11.12.0",
     "bcryptjs": "^3.0.3",

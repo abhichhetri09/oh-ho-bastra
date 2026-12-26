@@ -78,6 +78,7 @@ services:
       dockerfile: ./apps/web/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL to https://API_DOMAIN}
+        NEXT_PUBLIC_R2_PUBLIC_URL: ${NEXT_PUBLIC_R2_PUBLIC_URL:?set NEXT_PUBLIC_R2_PUBLIC_URL to the bucket public URL}
         FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL to https://SITE_DOMAIN}
     image: ohhobastra-web:latest
     container_name: ohhobastra-web

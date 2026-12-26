@@ -23,7 +23,7 @@ import { fail, ok, validationFailed } from "../http/response";
 import type { Group } from "../http/router";
 import { parseBody } from "../http/validate";
 import { log } from "../log";
-import type { Cloudinary } from "../services/cloudinary";
+import type { ImageStore } from "../services/r2";
 
 // Landing-page slides: offer banners, custom-print notes, and similar
 // pictures. Shoppers see the active ones; the admin adds, edits, hides,
@@ -47,10 +47,10 @@ const slideParams = (body: HomeSlideBody, isActive: boolean) => ({
 
 function rejectForeignImage(
   res: Response,
-  cloudinary: Cloudinary | null,
+  store: ImageStore | null,
   body: HomeSlideBody,
 ) {
-  if (cloudinary?.owns(body.image, body.image_public_id)) return false;
+  if (store?.owns(body.image, body.image_public_id)) return false;
   validationFailed(res, [
     {
       code: "INVALID_VALUE",
@@ -61,12 +61,12 @@ function rejectForeignImage(
   return true;
 }
 
-async function dropImage(cloudinary: Cloudinary | null, publicId: string) {
-  if (!cloudinary) return;
+async function dropImage(store: ImageStore | null, publicId: string) {
+  if (!store) return;
   try {
-    await cloudinary.deleteImage(publicId);
+    await store.deleteImage(publicId);
   } catch (err) {
-    log.warn("cloudinary: delete slide image", {
+    log.warn("r2: delete slide image", {
       public_id: publicId,
       err: err instanceof Error ? err.message : String(err),
     });
@@ -74,7 +74,7 @@ async function dropImage(cloudinary: Cloudinary | null, publicId: string) {
 }
 
 export function slideRoutes(api: Group, deps: Deps) {
-  const { db, cfg, cloudinary } = deps;
+  const { db, cfg, images: store } = deps;
 
   /** Active slides, in order. An empty list hides the carousel. */
   api.get("/slides", async (_req, res) => {
@@ -94,7 +94,7 @@ export function slideRoutes(api: Group, deps: Deps) {
   admin.post("", async (req, res) => {
     const body = parseBody(HomeSlideBodySchema, req, res);
     if (!body) return;
-    if (rejectForeignImage(res, cloudinary, body)) return;
+    if (rejectForeignImage(res, store, body)) return;
     if (((await countHomeSlides(db))?.count ?? 0) >= MAX_HOME_SLIDES) {
       fail(
         res,
@@ -140,7 +140,7 @@ export function slideRoutes(api: Group, deps: Deps) {
     if (!id) return;
     const body = parseBody(HomeSlideBodySchema, req, res);
     if (!body) return;
-    if (rejectForeignImage(res, cloudinary, body)) return;
+    if (rejectForeignImage(res, store, body)) return;
     const existing = await getHomeSlide(db, id);
     if (!existing) return notFound(res);
     const updated = await updateHomeSlide(db, {
@@ -150,9 +150,9 @@ export function slideRoutes(api: Group, deps: Deps) {
     if (!updated) return notFound(res);
     if (
       existing.image_public_id !== updated.image_public_id &&
-      cloudinary?.owns(existing.image, existing.image_public_id)
+      store?.owns(existing.image, existing.image_public_id)
     ) {
-      void dropImage(cloudinary, existing.image_public_id);
+      void dropImage(store, existing.image_public_id);
     }
     ok(res, 200, "Slide saved", updated);
   });
@@ -162,8 +162,8 @@ export function slideRoutes(api: Group, deps: Deps) {
     if (!id) return;
     const deleted = await deleteHomeSlide(db, id);
     if (!deleted) return notFound(res);
-    if (cloudinary?.owns(deleted.image, deleted.image_public_id)) {
-      void dropImage(cloudinary, deleted.image_public_id);
+    if (store?.owns(deleted.image, deleted.image_public_id)) {
+      void dropImage(store, deleted.image_public_id);
     }
     ok(res, 200, "Slide deleted");
   });

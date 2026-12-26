@@ -60,7 +60,7 @@ export const HomeSlideBodySchema = z
   .meta({
     id: "HomeSlideBody",
     description:
-      "A slide's picture (a Cloudinary upload), title, optional line of copy, optional link, and whether shoppers see it.",
+      "A slide's picture (an admin upload), title, optional line of copy, optional link, and whether shoppers see it.",
   });
 export type HomeSlideBody = z.infer<typeof HomeSlideBodySchema>;
 

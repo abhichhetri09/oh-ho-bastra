@@ -539,7 +539,7 @@ export type ProductBody = {
     name: string;
     images: Array<string>;
     /**
-     * Cloudinary public IDs, one per image, in the same order
+     * Storage keys, one per image, in the same order
      */
     image_public_ids: Array<string>;
     description: string;
@@ -636,7 +636,7 @@ export type ProductVariant = {
 export type CreateVariantBody = {
     images: Array<string>;
     /**
-     * Cloudinary public IDs, one per image, in the same order
+     * Storage keys, one per image, in the same order
      */
     image_public_ids: Array<string>;
     selling_price: number;
@@ -716,7 +716,7 @@ export type GenerateVariantsBody = {
 export type UpdateVariantBody = {
     images: Array<string>;
     /**
-     * Cloudinary public IDs, one per image, in the same order
+     * Storage keys, one per image, in the same order
      */
     image_public_ids: Array<string>;
     selling_price: number;
@@ -1508,7 +1508,7 @@ export type AdminHomeSlideResponse = {
 };
 
 /**
- * A slide's picture (a Cloudinary upload), title, optional line of copy, optional link, and whether shoppers see it.
+ * A slide's picture (an admin upload), title, optional line of copy, optional link, and whether shoppers see it.
  */
 export type HomeSlideBody = {
     image: string;
@@ -1702,28 +1702,44 @@ export type StatsRange = '7d' | '30d' | '90d' | 'all';
 
 export type ReviewStatus = 'published' | 'hidden';
 
-export type UploadSignatureResponse = {
+export type UploadTicketResponse = {
     success: true;
     message: string;
-    data: UploadSignature;
+    data: UploadTicket;
 };
 
 /**
- * POST the file with these fields (all of them, unchanged) to https://api.cloudinary.com/v1_1/{cloud_name}/image/upload.
+ * PUT the file to upload_url with Content-Type set to content_type. Then save url and public_id.
  */
-export type UploadSignature = {
-    cloud_name: string;
-    api_key: string;
+export type UploadTicket = {
     /**
-     * Comma-separated; Cloudinary rejects any other format
+     * PUT the file here
      */
-    allowed_formats: string;
-    folder: string;
+    upload_url: string;
     /**
-     * Unix seconds; Cloudinary accepts it for an hour
+     * The image's public URL, once the PUT succeeds
      */
-    timestamp: number;
-    signature: string;
+    url: string;
+    /**
+     * The object key, stored with the URL
+     */
+    public_id: string;
+    /**
+     * Send this as the PUT's Content-Type header
+     */
+    content_type: string;
+    /**
+     * Seconds the upload URL stays valid
+     */
+    expires_in: number;
+};
+
+/**
+ * The image the admin is about to upload.
+ */
+export type UploadBody = {
+    content_type: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/avif';
+    content_length: number;
 };
 
 export type AdminOrderListResponse = {
@@ -5769,14 +5785,18 @@ export type AdminGetStatsResponses = {
 
 export type AdminGetStatsResponse = AdminGetStatsResponses[keyof AdminGetStatsResponses];
 
-export type AdminSignUploadData = {
-    body?: never;
+export type AdminCreateUploadData = {
+    body: UploadBody;
     path?: never;
     query?: never;
-    url: '/api/v1/admin/uploads/signature';
+    url: '/api/v1/admin/uploads';
 };
 
-export type AdminSignUploadErrors = {
+export type AdminCreateUploadErrors = {
+    /**
+     * Invalid body (VALIDATION_FAILED)
+     */
+    400: ApiError;
     /**
      * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
      */
@@ -5791,16 +5811,16 @@ export type AdminSignUploadErrors = {
     500: ApiError;
 };
 
-export type AdminSignUploadError = AdminSignUploadErrors[keyof AdminSignUploadErrors];
+export type AdminCreateUploadError = AdminCreateUploadErrors[keyof AdminCreateUploadErrors];
 
-export type AdminSignUploadResponses = {
+export type AdminCreateUploadResponses = {
     /**
-     * Upload signed
+     * Upload ready
      */
-    200: UploadSignatureResponse;
+    200: UploadTicketResponse;
 };
 
-export type AdminSignUploadResponse = AdminSignUploadResponses[keyof AdminSignUploadResponses];
+export type AdminCreateUploadResponse = AdminCreateUploadResponses[keyof AdminCreateUploadResponses];
 
 export type AdminListOrdersData = {
     body?: never;

@@ -1338,7 +1338,7 @@ describe("PUT /admin/settings/logo", () => {
     );
   });
 
-  const url = "https://res.cloudinary.com/demo/image/upload/v1/logo.png";
+  const url = "https://images.test/logo.png";
   const put = (body: unknown, cookie = admin) =>
     http()
       .put("/api/v1/admin/settings/logo")

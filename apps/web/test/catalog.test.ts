@@ -7,7 +7,6 @@ import {
   categoryPath,
   childCategories,
 } from "@/modules/catalog/lib/category-tree";
-import cloudinaryLoader from "@/lib/image-loader";
 import { formatPriceShort, percentOff } from "@/lib/money";
 import { swatchColor, swatchFill, swatchInk } from "@/lib/swatches";
 import {
@@ -195,46 +194,6 @@ describe("listing filters", () => {
       "Azure",
       "Rust",
     ]);
-  });
-});
-
-describe("cloudinary loader", () => {
-  const base = "https://res.cloudinary.com/demo/image/upload";
-
-  test("adds the resize before the public ID", () => {
-    expect(cloudinaryLoader({ src: `${base}/shirt.jpg`, width: 640 })).toBe(
-      `${base}/f_auto,q_auto,c_limit,w_640/shirt.jpg`,
-    );
-    expect(
-      cloudinaryLoader({
-        src: `${base}/samples/ecommerce/shoes.jpg`,
-        width: 320,
-        quality: 60,
-      }),
-    ).toBe(`${base}/f_auto,q_60,c_limit,w_320/samples/ecommerce/shoes.jpg`);
-  });
-
-  test("keeps existing transformations first", () => {
-    expect(
-      cloudinaryLoader({
-        src: `${base}/c_crop,g_center,w_0.5,h_0.5/c_fill,g_auto,ar_4:5/docs/blue_sweater.jpg`,
-        width: 828,
-      }),
-    ).toBe(
-      `${base}/c_crop,g_center,w_0.5,h_0.5/c_fill,g_auto,ar_4:5/f_auto,q_auto,c_limit,w_828/docs/blue_sweater.jpg`,
-    );
-  });
-
-  test("tags local files with the width", () => {
-    expect(cloudinaryLoader({ src: "/editorial/a.jpg", width: 64 })).toBe(
-      "/editorial/a.jpg?w=64",
-    );
-  });
-
-  test("leaves other URLs alone", () => {
-    expect(
-      cloudinaryLoader({ src: "https://example.com/a.jpg", width: 64 }),
-    ).toBe("https://example.com/a.jpg");
   });
 });
 

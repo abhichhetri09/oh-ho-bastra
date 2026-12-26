@@ -1,5 +1,5 @@
 # Production image for the storefront. Build from the repo root:
-#   docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=... .
+#   docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=... --build-arg NEXT_PUBLIC_R2_PUBLIC_URL=... .
 # Next runs on Node; Bun is copied in only for installs.
 FROM node:24-alpine AS base
 
@@ -25,8 +25,10 @@ COPY apps/web/ ./apps/web/
 # NEXT_PUBLIC_* values are inlined into the browser bundle, so they are
 # fixed at build time. FRONTEND_URL goes into pages rendered at build time.
 ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_R2_PUBLIC_URL
 ARG FRONTEND_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_R2_PUBLIC_URL=$NEXT_PUBLIC_R2_PUBLIC_URL \
     FRONTEND_URL=$FRONTEND_URL \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT=standalone \

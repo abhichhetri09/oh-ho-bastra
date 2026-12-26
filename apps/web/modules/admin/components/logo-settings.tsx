@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { Button } from "@/components/ui/button";
-import { adminSetStoreLogo, adminSignUpload } from "@/lib/api/client";
+import { adminCreateUpload, adminSetStoreLogo } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
 import { site } from "@/lib/site";
 import { revalidateStoreSettings } from "../actions";
@@ -56,7 +56,17 @@ export function LogoSettings({ initial }: { initial: string | null }) {
     }
     setProgress(0);
     try {
-      const { data } = await adminSignUpload({ throwOnError: true });
+      const { data } = await adminCreateUpload({
+        body: {
+          content_type: file.type as
+            | "image/jpeg"
+            | "image/png"
+            | "image/webp"
+            | "image/avif",
+          content_length: file.size,
+        },
+        throwOnError: true,
+      });
       const image = await uploadImage(file, data.data, setProgress);
       save.mutate(image.url);
     } catch (error) {

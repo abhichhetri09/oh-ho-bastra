@@ -5,7 +5,7 @@ import { cookieFor, makeUser } from "./helpers";
 
 const { http, db, cfg } = setupCheckoutApp();
 
-const IMG = "https://res.cloudinary.com/x/image/upload/a.jpg";
+const IMG = "https://images.test/a.jpg";
 let blankId = "";
 const body = (properties?: unknown) => ({
   blank_id: blankId,

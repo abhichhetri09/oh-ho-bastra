@@ -28,18 +28,20 @@ export function registerAdminPaths() {
 
   operation({
     method: "post",
-    path: "/api/v1/admin/uploads/signature",
-    operationId: "adminSignUpload",
+    path: "/api/v1/admin/uploads",
+    operationId: "adminCreateUpload",
     tag: "Admin",
-    summary: "Sign an image upload",
+    summary: "Prepare an image upload",
     description:
-      "A signature for one direct browser upload to Cloudinary (folder ohhobastra/products), valid for an hour.",
+      "A presigned PUT for one direct browser upload to Cloudflare R2 (folder ohhobastra/products), valid for an hour. PUT the file to upload_url with the given Content-Type, then save the returned url and public_id.",
     auth: "admin",
+    request: body(schemas.UploadBodySchema),
     success: {
       status: 200,
-      description: "Upload signed",
-      schema: schemas.UploadSignatureResponseSchema,
+      description: "Upload ready",
+      schema: schemas.UploadTicketResponseSchema,
     },
+    errors: { 400: "Invalid body (VALIDATION_FAILED)" },
   });
 
   const page = z.int().min(1).max(100_000).optional();

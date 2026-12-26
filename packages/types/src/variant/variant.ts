@@ -75,7 +75,7 @@ const variantFields = {
     .array(z.string().trim().min(1))
     .min(1)
     .max(5)
-    .describe("Cloudinary public IDs, one per image, in the same order"),
+    .describe("Storage keys, one per image, in the same order"),
   selling_price: z.int().positive().max(100_000_000),
   offer_price: z
     .int()

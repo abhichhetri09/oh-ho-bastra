@@ -2,7 +2,7 @@ import type { CheckoutService } from "./checkout/service";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import type { Mailer } from "./emails/mailer";
-import type { Cloudinary } from "./services/cloudinary";
+import type { ImageStore } from "./services/r2";
 import type { PaymentProvider } from "./services/payments";
 
 /**
@@ -13,7 +13,7 @@ import type { PaymentProvider } from "./services/payments";
 export interface Deps {
   cfg: Config;
   db: Pool;
-  cloudinary: Cloudinary;
+  images: ImageStore;
   payments: PaymentProvider | null;
   checkout: CheckoutService;
   mailer: Mailer | null;

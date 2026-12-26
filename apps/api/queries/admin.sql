@@ -233,7 +233,7 @@ WHERE pv.product_id = $1
 ORDER BY pv.is_default DESC, pv.created_at, pv.id;
 
 -- name: ListProductImages :many
--- The Cloudinary ids of a product's and its variants' images (for
+-- The storage keys of a product's and its variants' images (for
 -- cleaning up after a delete).
 SELECT unnest(p.images)::text AS url, unnest(p.image_public_ids)::text AS public_id
 FROM products p WHERE p.id = $1

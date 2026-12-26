@@ -152,29 +152,47 @@ export const AdminStatsResponseSchema = successResponse(AdminStatsSchema).meta({
   id: "AdminStatsResponse",
 });
 
-export const UploadSignatureSchema = z
+export const IMAGE_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+] as const;
+
+/** 10 MB, the same limit the admin's file picker enforces. */
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+export const UploadBodySchema = z
   .object({
-    cloud_name: z.string(),
-    api_key: z.string(),
-    allowed_formats: z
-      .string()
-      .describe("Comma-separated; Cloudinary rejects any other format"),
-    folder: z.string(),
-    timestamp: z
-      .int()
-      .describe("Unix seconds; Cloudinary accepts it for an hour"),
-    signature: z.string(),
+    content_type: z.enum(IMAGE_CONTENT_TYPES),
+    content_length: z.int().min(1).max(MAX_IMAGE_BYTES),
   })
   .meta({
-    id: "UploadSignature",
-    description:
-      "POST the file with these fields (all of them, unchanged) to https://api.cloudinary.com/v1_1/{cloud_name}/image/upload.",
+    id: "UploadBody",
+    description: "The image the admin is about to upload.",
   });
-export type UploadSignature = z.infer<typeof UploadSignatureSchema>;
+export type UploadBody = z.infer<typeof UploadBodySchema>;
 
-export const UploadSignatureResponseSchema = successResponse(
-  UploadSignatureSchema,
-).meta({ id: "UploadSignatureResponse" });
+export const UploadTicketSchema = z
+  .object({
+    upload_url: z.url().describe("PUT the file here"),
+    url: z.url().describe("The image's public URL, once the PUT succeeds"),
+    public_id: z.string().describe("The object key, stored with the URL"),
+    content_type: z
+      .string()
+      .describe("Send this as the PUT's Content-Type header"),
+    expires_in: z.int().describe("Seconds the upload URL stays valid"),
+  })
+  .meta({
+    id: "UploadTicket",
+    description:
+      "PUT the file to upload_url with Content-Type set to content_type. Then save url and public_id.",
+  });
+export type UploadTicket = z.infer<typeof UploadTicketSchema>;
+
+export const UploadTicketResponseSchema = successResponse(
+  UploadTicketSchema,
+).meta({ id: "UploadTicketResponse" });
 
 export const AdminOrderRowSchema = z
   .object({

@@ -47,8 +47,7 @@ const testItems = (): EmailItem[] => [
     ],
     quantity: 2,
     line_total: 9000,
-    image:
-      "https://res.cloudinary.com/demo/image/upload/c_fill,ar_4:5/scarf.jpg",
+    image: "https://images.test/scarf.jpg",
   },
   {
     product_name: "Mug",
@@ -93,10 +92,8 @@ describe("render", () => {
     // product names must be escaped in html
     expect(r.html).not.toContain("<script>");
     expect(r.html).toContain("&lt;script&gt;");
-    // product image should be a jpeg thumbnail
-    expect(r.html).toContain(
-      "/image/upload/c_fill,g_auto,w_128,h_160,f_jpg,q_auto/c_fill,ar_4:5/scarf.jpg",
-    );
+    // product image is the stored URL
+    expect(r.html).toContain("https://images.test/scarf.jpg");
     // the header should show the logo mark from the storefront
     expect(r.html).toContain(`src="http://localhost:3000/email/mark.png"`);
     expect(r.html).toContain("11 October 2026");
@@ -212,7 +209,7 @@ http://localhost:3000
 `);
     // The HTML of the order email, including the VAT line under the total.
     expect(sha256(r.html)).toBe(
-      "bafbec3d4b721325c99650b5e71247d7b5e7a7c704b59790edd29ad6fad0779f",
+      "6e9e3f9af09153e3e34e9b61cd9a8202d07130eb90b13bbba275ad91da0ebe6e",
     );
 
     // Escaping in text, attributes and URLs (javascript: is filtered,
@@ -266,7 +263,7 @@ http://localhost:3000
           options: [{ value: 5 }],
           quantity: 1,
           line_total: 99,
-          image: "HTTPS://res.cloudinary.com/x/image/upload/a.png",
+          image: "HTTPS://images.test/a.png",
         },
         {
           product_name: "Data",
@@ -279,7 +276,7 @@ http://localhost:3000
       "https://shop.example/x?a=1&b='2'",
     );
     expect(sha256(odd.html)).toBe(
-      "47806ec95b2c8eaa590f72eadad76f6ad69cb91e1c0fa8ebd5f33ce314eb29ef",
+      "456ca97c5ec0f058934480c2e9a830bf0c2730b024a31e86bf203a8db59b2d06",
     );
     expect(sha256(odd.text)).toBe(
       "f6273b351e141a50f76457d6289f4150fd6de5d71690a07a081e02241598aa7a",

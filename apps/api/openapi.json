@@ -1643,7 +1643,7 @@
             },
             "minItems": 1,
             "maxItems": 5,
-            "description": "Cloudinary public IDs, one per image, in the same order"
+            "description": "Storage keys, one per image, in the same order"
           },
           "description": {
             "type": "string",
@@ -1952,7 +1952,7 @@
             },
             "minItems": 1,
             "maxItems": 5,
-            "description": "Cloudinary public IDs, one per image, in the same order"
+            "description": "Storage keys, one per image, in the same order"
           },
           "selling_price": {
             "type": "integer",
@@ -2144,7 +2144,7 @@
             },
             "minItems": 1,
             "maxItems": 5,
-            "description": "Cloudinary public IDs, one per image, in the same order"
+            "description": "Storage keys, one per image, in the same order"
           },
           "selling_price": {
             "type": "integer",
@@ -4302,7 +4302,7 @@
           "image_public_id",
           "title"
         ],
-        "description": "A slide's picture (a Cloudinary upload), title, optional line of copy, optional link, and whether shoppers see it."
+        "description": "A slide's picture (an admin upload), title, optional line of copy, optional link, and whether shoppers see it."
       },
       "HomeSlideOrderBody": {
         "type": "object",
@@ -4792,7 +4792,7 @@
           "hidden"
         ]
       },
-      "UploadSignatureResponse": {
+      "UploadTicketResponse": {
         "type": "object",
         "properties": {
           "success": {
@@ -4805,7 +4805,7 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/components/schemas/UploadSignature"
+            "$ref": "#/components/schemas/UploadTicket"
           }
         },
         "required": [
@@ -4814,39 +4814,64 @@
           "data"
         ]
       },
-      "UploadSignature": {
+      "UploadTicket": {
         "type": "object",
         "properties": {
-          "cloud_name": {
-            "type": "string"
-          },
-          "api_key": {
-            "type": "string"
-          },
-          "allowed_formats": {
+          "upload_url": {
             "type": "string",
-            "description": "Comma-separated; Cloudinary rejects any other format"
+            "format": "uri",
+            "description": "PUT the file here"
           },
-          "folder": {
-            "type": "string"
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The image's public URL, once the PUT succeeds"
           },
-          "timestamp": {
+          "public_id": {
+            "type": "string",
+            "description": "The object key, stored with the URL"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "Send this as the PUT's Content-Type header"
+          },
+          "expires_in": {
             "type": "integer",
-            "description": "Unix seconds; Cloudinary accepts it for an hour"
-          },
-          "signature": {
-            "type": "string"
+            "description": "Seconds the upload URL stays valid"
           }
         },
         "required": [
-          "cloud_name",
-          "api_key",
-          "allowed_formats",
-          "folder",
-          "timestamp",
-          "signature"
+          "upload_url",
+          "url",
+          "public_id",
+          "content_type",
+          "expires_in"
         ],
-        "description": "POST the file with these fields (all of them, unchanged) to https://api.cloudinary.com/v1_1/{cloud_name}/image/upload."
+        "description": "PUT the file to upload_url with Content-Type set to content_type. Then save url and public_id."
+      },
+      "UploadBody": {
+        "type": "object",
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/avif"
+            ]
+          },
+          "content_length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10485760
+          }
+        },
+        "required": [
+          "content_type",
+          "content_length"
+        ],
+        "description": "The image the admin is about to upload."
       },
       "AdminOrderListResponse": {
         "type": "object",
@@ -13978,26 +14003,46 @@
         }
       }
     },
-    "/api/v1/admin/uploads/signature": {
+    "/api/v1/admin/uploads": {
       "post": {
-        "operationId": "adminSignUpload",
+        "operationId": "adminCreateUpload",
         "tags": [
           "Admin"
         ],
-        "summary": "Sign an image upload",
-        "description": "A signature for one direct browser upload to Cloudinary (folder ohhobastra/products), valid for an hour.",
+        "summary": "Prepare an image upload",
+        "description": "A presigned PUT for one direct browser upload to Cloudflare R2 (folder ohhobastra/products), valid for an hour. PUT the file to upload_url with the given Content-Type, then save the returned url and public_id.",
         "security": [
           {
             "accessTokenCookie": []
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadBody"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Upload signed",
+            "description": "Upload ready",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UploadSignatureResponse"
+                  "$ref": "#/components/schemas/UploadTicketResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }

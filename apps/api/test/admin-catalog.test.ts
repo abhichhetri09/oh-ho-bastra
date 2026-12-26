@@ -7,13 +7,12 @@ import {
   getProductVariant,
   type Product,
 } from "../src/db/gen";
-import { fakeCloudinary, setupTestApp, signIn } from "./helpers";
+import { fakeImages, setupTestApp, signIn } from "./helpers";
 
-const cloudinary = fakeCloudinary();
-const { http, db, cfg } = setupTestApp({ cloudinary });
+const images = fakeImages();
+const { http, db, cfg } = setupTestApp({ images });
 
-const IMG =
-  "https://res.cloudinary.com/test-cloud/image/upload/v1/ohhobastra/products/";
+const IMG = "https://images.test/ohhobastra/products/";
 
 let admin = "";
 let categoryId = "";
@@ -29,7 +28,7 @@ beforeEach(async () => {
   }))!.id;
   admin = (await signIn(db, cfg, "admin")).cookie;
   categoryId = (await createCategory(db, { name: "Tees", slug: "tees" }))!.id;
-  cloudinary.deleted.length = 0;
+  images.deleted.length = 0;
 });
 
 const productBody = (over: Record<string, unknown> = {}) => ({
@@ -103,7 +102,7 @@ describe("access", () => {
         "post",
         "/api/v1/admin/products/00000000-0000-0000-0000-000000000000/variants",
       ],
-      ["post", "/api/v1/admin/uploads/signature"],
+      ["post", "/api/v1/admin/uploads"],
     ] as const) {
       const res = await http()[method](path).set("Cookie", customer);
       expect(res.status).toBe(403);
@@ -433,7 +432,7 @@ describe("DELETE /admin/products/:productID", () => {
       images: [
         `${IMG}a.jpg`,
         `${IMG}b.jpg`,
-        "https://res.cloudinary.com/demo/image/upload/samples/d.jpg",
+        "https://cdn.example/samples/d.jpg",
       ],
       image_public_ids: [
         "ohhobastra/products/a",
@@ -464,7 +463,7 @@ describe("DELETE /admin/products/:productID", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ success: true, message: "Product deleted" });
     await vi.waitFor(() =>
-      expect(cloudinary.deleted).toEqual([
+      expect(images.deleted).toEqual([
         "ohhobastra/products/a",
         "ohhobastra/products/b",
       ]),
@@ -838,18 +837,32 @@ describe("variant get, delete and stock", () => {
   });
 });
 
-describe("POST /admin/uploads/signature", () => {
-  it("signs an upload into the product folder", async () => {
-    const before = Math.floor(Date.now() / 1000);
+describe("POST /admin/uploads", () => {
+  it("prepares a direct upload to the product folder", async () => {
     const res = await http()
-      .post("/api/v1/admin/uploads/signature")
-      .set("Cookie", admin);
+      .post("/api/v1/admin/uploads")
+      .set("Cookie", admin)
+      .send({ content_type: "image/jpeg", content_length: 1200 });
     expect(res.status).toBe(200);
-    expect(res.body.message).toBe("Upload signed");
+    expect(res.body.message).toBe("Upload ready");
     expect(res.body.data).toMatchObject({
-      folder: "ohhobastra/products",
-      allowed_formats: "jpg,png,webp,avif",
+      upload_url: "https://r2.test/upload",
+      public_id: "ohhobastra/products/upload.jpg",
+      content_type: "image/jpeg",
+      expires_in: 3600,
     });
-    expect(res.body.data.timestamp).toBeGreaterThanOrEqual(before);
+  });
+
+  it("rejects a type or size the store doesn't take", async () => {
+    const badType = await http()
+      .post("/api/v1/admin/uploads")
+      .set("Cookie", admin)
+      .send({ content_type: "image/gif", content_length: 1200 });
+    expect(badType.status).toBe(400);
+    const tooBig = await http()
+      .post("/api/v1/admin/uploads")
+      .set("Cookie", admin)
+      .send({ content_type: "image/jpeg", content_length: 11 * 1024 * 1024 });
+    expect(tooBig.status).toBe(400);
   });
 });

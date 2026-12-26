@@ -159,7 +159,7 @@ describe("admin blanks API", () => {
       .put(`/api/v1/admin/products/${v.product_id}/variants/${v.id}`)
       .set("Cookie", admin)
       .send({
-        images: ["https://res.cloudinary.com/x/image/upload/a.jpg"],
+        images: ["https://images.test/a.jpg"],
         image_public_ids: ["a"],
         selling_price: 2500,
         is_default: true,
@@ -203,7 +203,7 @@ describe("admin blanks API", () => {
       .put(`/api/v1/admin/products/${v.product_id}/variants/${v.id}`)
       .set("Cookie", admin)
       .send({
-        images: ["https://res.cloudinary.com/x/image/upload/a.jpg"],
+        images: ["https://images.test/a.jpg"],
         image_public_ids: ["a"],
         selling_price: 2500,
         is_default: true,

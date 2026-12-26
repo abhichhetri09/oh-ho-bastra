@@ -1,4 +1,3 @@
-import { cloudinaryJpeg } from "@/lib/cloudinary";
 import { site } from "@/lib/site";
 import { getCategories, getListing } from "@/modules/catalog/api";
 import { categoryPath } from "@/modules/catalog/lib/category-tree";
@@ -35,6 +34,6 @@ export default async function Image({
     eyebrow: path.at(-2)?.name ?? "Collection",
     title: category.name,
     detail: `${total} ${total === 1 ? "piece" : "pieces"}`,
-    image: cover ? cloudinaryJpeg(cover, 504, 630) : null,
+    image: cover ?? null,
   });
 }

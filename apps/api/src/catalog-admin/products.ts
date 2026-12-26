@@ -32,7 +32,7 @@ import {
   slugWithSuffix,
 } from "../lib/text";
 import { log } from "../log";
-import type { Cloudinary } from "../services/cloudinary";
+import type { ImageStore } from "../services/r2";
 import { ProductBody, type ProductInput } from "./schemas";
 
 // Port of internal/handlers/product/admin.
@@ -79,15 +79,15 @@ function productError(req: Request, res: Response, err: unknown, msg: string) {
 }
 
 /**
- * The public ids safe to delete: our own uploads (see Cloudinary.owns),
+ * The public ids safe to delete: our own uploads (see ImageStore.owns),
  * once each, and none that a past order shows.
  */
 export function deletableImages(
-  cld: Cloudinary | null,
+  store: ImageStore | null,
   images: ListProductImagesRow[],
   ordered: string[],
 ): string[] | null {
-  if (!cld) return null;
+  if (!store) return null;
   const keep = new Set(ordered);
   const seen = new Set<string>();
   let ids: string[] | null = null;
@@ -95,7 +95,7 @@ export function deletableImages(
     if (
       keep.has(img.url) ||
       seen.has(img.public_id) ||
-      !cld.owns(img.url, img.public_id)
+      !store.owns(img.url, img.public_id)
     )
       continue;
     seen.add(img.public_id);
@@ -104,13 +104,13 @@ export function deletableImages(
   return ids;
 }
 
-/** Removes images from Cloudinary, best effort. */
-async function deleteImages(cld: Cloudinary, publicIds: string[]) {
+/** Removes images from R2, best effort. */
+async function deleteImages(store: ImageStore, publicIds: string[]) {
   for (const id of publicIds) {
     try {
-      await cld.deleteImage(id);
+      await store.deleteImage(id);
     } catch (err) {
-      log.warn("cloudinary: delete image", {
+      log.warn("r2: delete image", {
         public_id: id,
         err: err instanceof Error ? err.message : String(err),
       });
@@ -119,7 +119,7 @@ async function deleteImages(cld: Cloudinary, publicIds: string[]) {
 }
 
 export function adminProductRoutes(admin: Group, deps: Deps) {
-  const { db, cloudinary } = deps;
+  const { db, images: store } = deps;
 
   /**
    * name slugified, with a random suffix when another product has the
@@ -182,7 +182,7 @@ export function adminProductRoutes(admin: Group, deps: Deps) {
   /**
    * Deletes a product; its variants, options and cart items go with it (ON
    * DELETE CASCADE), and past orders keep their copy. Its images are then
-   * removed from Cloudinary in the background, except those that past
+   * removed from R2 in the background, except those that past
    * orders still show.
    */
   admin.delete("/:productID", async (req, res) => {
@@ -199,11 +199,11 @@ export function adminProductRoutes(admin: Group, deps: Deps) {
       return;
     }
     const ids = deletableImages(
-      cloudinary,
+      store,
       images,
       ordered.map((r) => r.image),
     );
-    if (ids) void deleteImages(cloudinary, ids);
+    if (ids) void deleteImages(store, ids);
     ok(res, 200, "Product deleted");
   });
 

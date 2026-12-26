@@ -17,9 +17,12 @@ export interface Config {
   databaseUrl: string;
   jwtAccessSecret: string;
   jwtRefreshSecret: string;
-  cloudinaryCloudName: string;
-  cloudinaryApiKey: string;
-  cloudinaryApiSecret: string;
+  r2AccountId: string;
+  r2AccessKeyId: string;
+  r2SecretAccessKey: string;
+  r2Bucket: string;
+  /** Public base URL of the bucket, no trailing slash. */
+  r2PublicUrl: string;
   frontendUrl: string;
   stripeSecretKey: string;
   /** The dashboard endpoint's signing secret and, in development, `stripe listen`'s. */
@@ -87,9 +90,11 @@ export function loadConfig(): Config {
     databaseUrl: env("DATABASE_URL"),
     jwtAccessSecret: process.env.JWT_ACCESS_SECRET ?? "",
     jwtRefreshSecret: process.env.JWT_REFRESH_SECRET ?? "",
-    cloudinaryCloudName: env("CLOUDINARY_CLOUD_NAME"),
-    cloudinaryApiKey: env("CLOUDINARY_API_KEY"),
-    cloudinaryApiSecret: env("CLOUDINARY_API_SECRET"),
+    r2AccountId: env("R2_ACCOUNT_ID"),
+    r2AccessKeyId: env("R2_ACCESS_KEY_ID"),
+    r2SecretAccessKey: env("R2_SECRET_ACCESS_KEY"),
+    r2Bucket: env("R2_BUCKET"),
+    r2PublicUrl: env("R2_PUBLIC_URL").replace(/\/+$/, ""),
     frontendUrl: env("FRONTEND_URL").replace(/\/+$/, ""),
     stripeSecretKey: env("STRIPE_SECRET_KEY"),
     stripeWebhookSecrets: [

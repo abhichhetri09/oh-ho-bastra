@@ -1,4 +1,3 @@
-import { cloudinaryJpeg } from "@/lib/cloudinary";
 import { formatPriceShort } from "@/lib/money";
 import { site } from "@/lib/site";
 import { getCategories, getProductPage } from "@/modules/catalog/api";
@@ -37,6 +36,6 @@ export default async function Image({
     title: product.name,
     detail: formatPriceShort(product.price),
     was: onOffer ? formatPriceShort(product.selling_price) : undefined,
-    image: image ? cloudinaryJpeg(image, 504, 630) : null,
+    image: image ?? null,
   });
 }

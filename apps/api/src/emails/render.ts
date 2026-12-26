@@ -428,14 +428,9 @@ const nonEmpty = (...parts: string[]) =>
   parts.map(trimSpace).filter((p) => p !== "");
 
 /**
- * Asks Cloudinary for a small JPEG of a product image (Outlook can't show
- * WebP or AVIF); other URLs are used as they are.
+ * The product image as stored. R2 serves the original; JPEG uploads show
+ * in every mail client, including Outlook.
  */
 export function thumbnail(url: string): string {
-  if (!url.includes("res.cloudinary.com/") || !url.includes("/image/upload/"))
-    return url;
-  return url.replace(
-    "/image/upload/",
-    "/image/upload/c_fill,g_auto,w_128,h_160,f_jpg,q_auto/",
-  );
+  return url;
 }

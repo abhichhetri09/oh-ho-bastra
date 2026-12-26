@@ -87,8 +87,9 @@ jobs:
           npx --yes @sentry/cli@2 sourcemaps upload apps/api/dist
 
       # Next.js bakes these in at build time. WEB_ENV_PRODUCTION holds them as
-      # KEY=value lines: NEXT_PUBLIC_API_URL and FRONTEND_URL are required;
-      # STORE_THEME, DEMO_THEME_PICKER and NEXT_PUBLIC_SENTRY_DSN are optional.
+      # KEY=value lines: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_R2_PUBLIC_URL and
+      # FRONTEND_URL are required; STORE_THEME, DEMO_THEME_PICKER and
+      # NEXT_PUBLIC_SENTRY_DSN are optional.
       # With SENTRY_AUTH_TOKEN set, the build also uploads the web's source
       # maps to Sentry (next.config.ts).
       - name: Build web
@@ -101,7 +102,7 @@ jobs:
           printf '%s\n' "$WEB_ENV" | tr -d '\r' > web.env
           set -a; . ./web.env; set +a
           rm web.env
-          for k in NEXT_PUBLIC_API_URL FRONTEND_URL; do
+          for k in NEXT_PUBLIC_API_URL NEXT_PUBLIC_R2_PUBLIC_URL FRONTEND_URL; do
             [ -n "${!k:-}" ] || { echo "::error::$k missing from WEB_ENV_PRODUCTION"; exit 1; }
           done
           export NODE_ENV=production NEXT_TELEMETRY_DISABLED=1

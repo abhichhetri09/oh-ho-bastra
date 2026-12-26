@@ -46,7 +46,7 @@ under the hood it's a full-stack store: an express + typescript api and a next.j
 **admin** (`/admin`, admin role only)
 
 - dashboard: revenue chart, order counts, average order value, low stock, recent orders
-- products: table with search and filters, an editor with direct-to-cloudinary image uploads (drop files in, reorder, remove), variants, stock and offers
+- products: table with search and filters, an editor with direct-to-R2 image uploads (drop files in, reorder, remove), variants, stock and offers
 - categories: a tree editor (add, rename, move under another parent, delete)
 - orders: status tabs and search; ship (with tracking), deliver, cancel and refund through stripe, with optional restock; edit the email, shipping address, and the items of a paid order that hasn't shipped; guest orders are marked as such, with the order's email
 - reviews: publish or hide, which updates the product's rating
@@ -57,7 +57,7 @@ under the hood it's a full-stack store: an express + typescript api and a next.j
 
 | layer        | what                                                                                                       |
 | ------------ | ---------------------------------------------------------------------------------------------------------- |
-| api          | node 22+, express 5, typescript, postgres 17 with node-postgres, sqlc (typed queries), stripe, cloudinary, nodemailer, scalar api docs |
+| api          | node 22+, express 5, typescript, postgres 17 with node-postgres, sqlc (typed queries), stripe, cloudflare r2, nodemailer, scalar api docs |
 | web          | next.js 16 (app router, `proxy.ts`), react 19, tanstack query 5, tailwind v4, shadcn (base ui), motion    |
 | contract     | zod schemas → openapi 3.1 (zod-to-openapi) → typed clients (hey-api), checked both ways in ci              |
 | tooling      | turborepo + bun workspaces, docker compose, husky + commitlint + lint-staged, vitest, tsup                 |
@@ -77,7 +77,7 @@ apps/
       checkout/            checkout, webhooks, fulfilment (the order state machine)
       catalog/, catalog-admin/, shopping/, admin/   per-area helpers
       emails/              order emails: the outbox sender, smtp, templates
-      services/            payments (stripe), cloudinary
+      services/            payments (stripe), r2
       db/                  the pool, the migrator, and gen/ (typed queries generated from queries/*.sql)
       cli/                 migrate and seed commands
       jobs.ts              the loops: session cleanup, checkout expiry, the email outbox
@@ -106,7 +106,7 @@ flowchart LR
   api --> postgres[(postgres)]
   api --> stripe
   stripe -- webhooks --> api
-  browser -- signed upload --> cloudinary
+  browser -- presigned PUT --> r2
 ```
 
 - **sessions**: login sets two http-only cookies, a 15-minute access jwt and a refresh token tied to a row in `sessions`. refresh rotates the token with a compare-and-swap; a request that lost a concurrent refresh gets a 30-second grace window instead of a logout. sessions slide for 30 days and end after 90 at most. logout revokes the row, and a background job deletes expired sessions (and unused guests, see [guest checkout](#checkout-and-orders)) hourly.
@@ -178,7 +178,7 @@ every app reads the single root `.env.local`. fill in at least:
 
 - `POSTGRES_USER`, `POSTGRES_PASSWORD` and a matching `DATABASE_URL`
 - `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (`openssl rand -hex 32`)
-- `CLOUDINARY_*` for image uploads in the admin
+- `R2_*` and `NEXT_PUBLIC_R2_PUBLIC_URL` for image uploads in the admin
 - `SEED_ADMIN_PASSWORD` and `SEED_CUSTOMER_PASSWORD`
 
 wrap any value containing `$` in single quotes, or docker compose will try to expand it.
@@ -188,7 +188,7 @@ wrap any value containing `$` in single quotes, or docker compose will try to ex
 ```sh
 bun run docker:dev:up                         # api :5000 (hot reload), web :3000, postgres :5432, mailpit :8025
 docker exec ohhobastra-api bun run seed       # the seed admin + customer
-bun run db:seed:catalog                       # the 10 tees, photos uploaded to your cloudinary
+bun run db:seed:catalog                       # the 10 tees, photos uploaded to your R2 bucket
 ```
 
 migrations run when the api container starts. open http://localhost:3000, sign in as the seed admin and visit `/admin`. api docs are at http://localhost:5000/docs.
@@ -240,9 +240,29 @@ optional: without it the button explains that google sign-in isn't available.
 
 `GOOGLE_REDIRECT_URI` must match the one in the console exactly, including `http`/`https` and no trailing slash, or google answers `redirect_uri_mismatch`.
 
-### cloudinary
+### cloudflare r2
 
-the admin uploads images straight from the browser with a signature from `POST /admin/uploads/signature`, into the `ohhobastra/products` folder on your cloud. the api only accepts image urls from that folder, and deleting a product deletes its images unless a past order still shows them. `db:seed:catalog` uploads its photos the same way, so it needs cloudinary set up.
+product photos, slide pictures and the store logo are stored in a Cloudflare R2 bucket.
+
+1. in the Cloudflare dashboard, create an R2 bucket and an API token with **Object Read & Write** on that bucket. copy the account id, access key id and secret into `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`.
+2. make the bucket publicly readable: attach a custom domain, or allow the `r2.dev` public URL. put that address, with no trailing slash, in both `R2_PUBLIC_URL` and `NEXT_PUBLIC_R2_PUBLIC_URL` (the web build needs the host so `next/image` can resize the photos).
+3. allow browser uploads from the storefront. on the bucket, set a CORS policy:
+
+```json
+[
+  {
+    "AllowedOrigins": ["http://localhost:3000"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+add the production storefront origin as well.
+
+the admin asks `POST /admin/uploads` for a presigned PUT (folder `ohhobastra/products`, valid for an hour) and uploads the file straight to R2. slides only accept pictures from that folder, and deleting a product or slide deletes its objects unless a past order still shows them. `db:seed:catalog` uploads its photos the same way, so it needs R2 set up.
 
 ### emails
 
@@ -331,11 +351,11 @@ point `SITE_DOMAIN` and `API_DOMAIN` at the server before the first start. the a
 
 migrating in the start command works without a pre-deploy step (render's free plan has none). if a migration fails, the server never starts and the previous deploy keeps serving. several instances starting at once are fine: postgres advisory locks let one migrate while the others wait.
 
-env: `NODE_ENV=production`, `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, the `CLOUDINARY_*` keys, `FRONTEND_URL` (the storefront's https url), `COOKIE_DOMAIN`, `TRUSTED_PROXIES=1` (render's load balancer is one hop: without it every visitor shares one ip, in the logs and the login limits), `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` (see [google sign-in](#google-sign-in)), and for emails `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM` (see [emails](#emails)). `COOKIE_DOMAIN` and the `Secure` flag only apply in production.
+env: `NODE_ENV=production`, `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, the `R2_*` keys, `FRONTEND_URL` (the storefront's https url), `COOKIE_DOMAIN`, `TRUSTED_PROXIES=1` (render's load balancer is one hop: without it every visitor shares one ip, in the logs and the login limits), `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` (see [google sign-in](#google-sign-in)), and for emails `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM` (see [emails](#emails)). `COOKIE_DOMAIN` and the `Secure` flag only apply in production.
 
 if order emails time out on render, its free instances may be blocking the standard smtp ports: resend also accepts `SMTP_PORT=2587` with `SMTP_TLS=starttls`.
 
-**web on vercel**: root directory `apps/web`, with `NEXT_PUBLIC_API_URL` and `INTERNAL_API_URL` (both the api's public url) and `FRONTEND_URL` (canonical urls, the sitemap and share images).
+**web on vercel**: root directory `apps/web`, with `NEXT_PUBLIC_API_URL` and `INTERNAL_API_URL` (both the api's public url), `NEXT_PUBLIC_R2_PUBLIC_URL` (the bucket's public url) and `FRONTEND_URL` (canonical urls, the sitemap and share images).
 
 **cookies**: put the api on a subdomain of the storefront, e.g. `shop.example.com` and `api.shop.example.com`, and set `COOKIE_DOMAIN=shop.example.com`. the auth cookies then reach both hosts, which `proxy.ts` needs to guard `/account` and `/admin`.
 

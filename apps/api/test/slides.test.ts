@@ -1,16 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fakeCloudinary, setupTestApp, signIn } from "./helpers";
+import { fakeImages, setupTestApp, signIn } from "./helpers";
 
-const cloudinary = fakeCloudinary();
-const { http, db, cfg } = setupTestApp({ cloudinary });
+const images = fakeImages();
+const { http, db, cfg } = setupTestApp({ images });
 
-const IMG =
-  "https://res.cloudinary.com/test-cloud/image/upload/v1/ohhobastra/products/";
+const IMG = "https://images.test/ohhobastra/products/";
 
 let admin = "";
 beforeEach(async () => {
   admin = (await signIn(db, cfg, "admin")).cookie;
-  cloudinary.deleted.length = 0;
+  images.deleted.length = 0;
 });
 
 const slideBody = (over: Record<string, unknown> = {}) => ({
@@ -109,13 +108,13 @@ describe("home slides", () => {
       );
     expect(saved.status).toBe(200);
     expect(saved.body.data.title).toBe("Sale");
-    expect(cloudinary.deleted).toEqual(["ohhobastra/products/banner"]);
+    expect(images.deleted).toEqual(["ohhobastra/products/banner"]);
 
     const gone = await http()
       .delete(`/api/v1/admin/slides/${b.id}`)
       .set(asAdmin());
     expect(gone.status).toBe(200);
-    expect(cloudinary.deleted).toContain("ohhobastra/products/b");
+    expect(images.deleted).toContain("ohhobastra/products/b");
     expect(
       (await http().get("/api/v1/admin/slides").set(asAdmin())).body.data,
     ).toHaveLength(1);

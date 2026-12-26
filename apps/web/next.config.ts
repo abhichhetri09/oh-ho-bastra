@@ -11,6 +11,30 @@ const turbopackMemoryMb = Number(process.env.TURBOPACK_MEMORY_LIMIT_MB);
 // packages are included. Unset on Vercel, which does its own bundling.
 const standalone = process.env.NEXT_OUTPUT === "standalone";
 
+/** The R2 public host, so next/image may fetch and resize those photos. */
+function r2Host():
+  | { protocol: "http" | "https"; hostname: string }
+  | undefined {
+  const raw = (
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+    process.env.R2_PUBLIC_URL ||
+    ""
+  ).trim();
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+    return {
+      protocol: url.protocol === "http:" ? "http" : "https",
+      hostname: url.hostname,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+const imageHost = r2Host();
+
 const nextConfig: NextConfig = {
   // The dev container builds into its own directory: its volume mountpoint
   // is created by Docker as root, which would block host builds of .next.
@@ -30,10 +54,9 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    // Product images are Cloudinary uploads, resized and converted by
-    // Cloudinary itself (lib/image-loader.ts), so Next's optimizer is unused.
-    loader: "custom",
-    loaderFile: "./lib/image-loader.ts",
+    // Product images live on R2; Next resizes them. The host is the
+    // bucket's public URL (NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL).
+    ...(imageHost && { remotePatterns: [imageHost] }),
   },
   experimental: {
     // The default scroll handler looks for the new page's first DOM node,

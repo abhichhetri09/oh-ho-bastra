@@ -8,10 +8,10 @@
  *   bun run db:seed && bun run db:seed:catalog
  *
  * Needs SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD (root .env.local), the API at
- * SEED_API_URL (default NEXT_PUBLIC_API_URL), and Cloudinary configured on
- * the API: the photos in scripts/catalog-images (credits in CREDITS.md
- * there) are uploaded to the store's own cloud with an admin upload
- * signature, like images added in the admin.
+ * SEED_API_URL (default NEXT_PUBLIC_API_URL), and R2 configured on the API:
+ * the photos in scripts/catalog-images (credits in CREDITS.md there) are
+ * uploaded to the store's bucket with a presigned URL, like images added
+ * in the admin.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -22,10 +22,9 @@ import {
   adminCreateProduct,
   adminCreateVariant,
   adminListCategories,
-  adminSignUpload,
+  adminCreateUpload,
   type Client,
   type CreateVariantBody,
-  type UploadSignature,
 } from "../packages/api-client/src/server.ts";
 import { existingProducts, fail, signIn, requireEnv } from "./seed-client.ts";
 
@@ -265,50 +264,36 @@ const products: SeedProduct[] = [
 type StoredImage = { url: string; public_id: string };
 
 /**
- * Uploads catalog photos to the store's Cloudinary, each file once per run
- * (several products share a photo). One signature covers the run: it is
- * valid for an hour.
+ * Uploads catalog photos to the store's R2 bucket, each file once per run
+ * (several products share a photo). Each file gets its own presigned PUT.
  */
 function imageUploader(client: Client) {
-  let signature: Promise<UploadSignature> | undefined;
   const uploads = new Map<string, Promise<StoredImage>>();
 
-  async function sign(): Promise<UploadSignature> {
-    const { data, error } = await adminSignUpload({ client });
+  async function upload(name: string): Promise<StoredImage> {
+    const bytes = await readFile(join(IMAGES, `${name}.jpg`));
+    const { data, error } = await adminCreateUpload({
+      client,
+      body: { content_type: "image/jpeg", content_length: bytes.byteLength },
+    });
     if (!data) {
       throw new Error(
-        `upload signature failed (are CLOUDINARY_* set for the API?): ${JSON.stringify(error)}`,
+        `upload ticket failed (are R2_* set for the API?): ${JSON.stringify(error)}`,
       );
     }
-    return data.data;
-  }
-
-  async function upload(name: string): Promise<StoredImage> {
-    const sig = await (signature ??= sign());
-    const form = new FormData();
-    const bytes = await readFile(join(IMAGES, `${name}.jpg`));
-    form.append(
-      "file",
-      new Blob([bytes], { type: "image/jpeg" }),
-      `${name}.jpg`,
-    );
-    form.append("api_key", sig.api_key);
-    form.append("allowed_formats", sig.allowed_formats);
-    form.append("timestamp", String(sig.timestamp));
-    form.append("folder", sig.folder);
-    form.append("signature", sig.signature);
-
-    const res = await fetch(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(sig.cloud_name)}/image/upload`,
-      { method: "POST", body: form },
-    );
-    const body = (await res.json().catch(() => undefined)) as
-      | { secure_url?: string; public_id?: string }
-      | undefined;
-    if (!res.ok || !body?.secure_url || !body.public_id) {
-      fail(`upload ${name}.jpg`, body ?? res.status);
+    const ticket = data.data;
+    const res = await fetch(ticket.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": ticket.content_type },
+      body: bytes,
+    });
+    if (!res.ok) {
+      fail(
+        `upload ${name}.jpg`,
+        (await res.text().catch(() => "")) || res.status,
+      );
     }
-    return { url: body.secure_url, public_id: body.public_id };
+    return { url: ticket.url, public_id: ticket.public_id };
   }
 
   return (name: string): Promise<StoredImage> => {

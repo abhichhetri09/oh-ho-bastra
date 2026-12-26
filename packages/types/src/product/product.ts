@@ -137,7 +137,7 @@ export const ProductBodySchema = z
       .array(z.string().trim().min(1))
       .min(1)
       .max(5)
-      .describe("Cloudinary public IDs, one per image, in the same order"),
+      .describe("Storage keys, one per image, in the same order"),
     description: z.string().trim().min(1).max(5000),
     features: z.array(z.string().trim().min(1).max(100)).max(7).optional(),
     category_id: Uuid,

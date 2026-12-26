@@ -12,8 +12,7 @@ import { setupTestApp, signIn } from "./helpers";
 
 const { http, db, cfg } = setupTestApp();
 
-const IMG =
-  "https://res.cloudinary.com/test-cloud/image/upload/v1/ohhobastra/products/";
+const IMG = "https://images.test/ohhobastra/products/";
 const SALE = "/api/v1/admin/products/sale";
 const END = "/api/v1/admin/products/sale/end";
 const MISSING = "00000000-0000-0000-0000-000000000001";
