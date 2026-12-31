@@ -73,7 +73,7 @@ const statusItems = [
 
 const blankItems = [
   { value: ALL, label: "Any blank" },
-  { value: "low", label: "Blank under 4" },
+  { value: "low", label: "Low / out of stock blanks (< 4)" },
   { value: "unlinked", label: "Unlinked to blank" },
 ];
 
@@ -179,8 +179,8 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+        <div className="relative min-w-56 flex-1">
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
@@ -192,7 +192,7 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
             maxLength={100}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:flex xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 lg:flex">
           <Select
             value={filters.status || ALL}
             onValueChange={(value) =>
@@ -253,7 +253,10 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
             }
             items={blankItems}
           >
-            <SelectTrigger aria-label="Blank" className="h-10 w-full lg:w-48">
+            <SelectTrigger
+              aria-label="Blank"
+              className="col-span-2 h-10 w-full lg:col-span-1 lg:w-64"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -364,7 +367,21 @@ export function ProductsTable({ initial }: { initial: AdminProductFilters }) {
                 {...sortProps}
                 className="w-[45%]"
               />
-              <TableHead>Blank</TableHead>
+              <FilterableHead
+                label="Blank"
+                value={filters.blank}
+                options={blankItems.map((item) => ({
+                  value: item.value === ALL ? "" : item.value,
+                  label: item.label,
+                }))}
+                onChange={(blank) =>
+                  setFilters((f) => ({
+                    ...f,
+                    blank: blank === "low" || blank === "unlinked" ? blank : "",
+                    page: 1,
+                  }))
+                }
+              />
               <FilterableHead
                 label="Category"
                 value={filters.category}
@@ -550,6 +567,25 @@ function ProductRow({
               {product.is_featured && (
                 <span className="ml-2 text-clay">Featured</span>
               )}
+            </span>
+            <span
+              className={cn(
+                "block truncate text-[0.6875rem]",
+                product.unlinked ||
+                  (product.blank_stock !== null && product.blank_stock < 4)
+                  ? "text-clay"
+                  : "text-muted-foreground",
+              )}
+            >
+              {product.unlinked && !product.blank_names
+                ? "Not linked"
+                : `${product.blank_names || "Not linked"}${
+                    product.blank_stock === null
+                      ? product.unlinked
+                        ? " · some unlinked"
+                        : ""
+                      : ` · ${product.blank_stock} left${product.unlinked ? " · some unlinked" : ""}`
+                  }`}
             </span>
             <span className="sm:hidden">
               <ActiveBadge active={product.is_active} />

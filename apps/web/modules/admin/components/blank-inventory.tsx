@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { AdminBlank } from "@repo/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +53,7 @@ export function BlankInventory() {
   const [query, setQuery] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("stock");
+  const [open, setOpen] = useState<Set<string>>(new Set());
 
   const swatches = useMemo(() => {
     const map = new Map<string, string>();
@@ -102,6 +103,15 @@ export function BlankInventory() {
   const shelf = all.reduce((n, b) => n + (shelfValue(b) ?? 0), 0);
   const spent = all.reduce((n, b) => n + b.spent, 0);
 
+  function toggle(key: string) {
+    setOpen((s) => {
+      const next = new Set(s);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   if (blanks.isPending) return <Skeleton className="h-72" />;
   if (blanks.isError) {
     return (
@@ -131,11 +141,20 @@ export function BlankInventory() {
 
   return (
     <div className="space-y-5">
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((s) => (
+      <dl className="grid overflow-hidden rounded-panel border border-border sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {stats.map((s, i) => (
           <div
             key={s.label}
-            className="space-y-1 rounded-panel border border-border px-5 py-4"
+            className={cn(
+              "space-y-1 px-5 py-4",
+              i > 0 && "border-t border-border",
+              i % 2 === 1 && "sm:border-l sm:border-t-0",
+              i >= 2 && "sm:border-t",
+              i % 3 !== 0 && "lg:border-l",
+              i % 3 === 0 && "lg:border-l-0",
+              i >= 3 ? "lg:border-t" : "lg:border-t-0",
+              i > 0 && "xl:border-t-0 xl:border-l",
+            )}
           >
             <dt className="eyebrow !text-xs">{s.label}</dt>
             <dd
@@ -211,107 +230,144 @@ export function BlankInventory() {
             const stock = group.rows.reduce((n, b) => n + b.stock, 0);
             const groupSold = group.rows.reduce((n, b) => n + b.sold, 0);
             const groupLow = group.rows.filter((b) => b.stock < LOW).length;
+            // Searching opens every match, like the Blanks page.
+            const expanded = q !== "" || open.has(group.key);
+            const panel = `blank-stock-${group.key || "none"}`;
             return (
               <section
                 key={group.key}
-                className="overflow-hidden rounded-panel border border-border bg-card"
+                className="overflow-hidden rounded-panel border border-border bg-card transition-shadow duration-300 hover:shadow-[0_8px_24px_-12px_oklch(0_0_0/0.18)]"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-3">
-                  <h2 className="font-serif text-2xl">{group.garment}</h2>
-                  <p className="text-sm text-muted-foreground tabular-nums">
-                    {stock} in stock · {groupSold} sold
-                    {groupLow > 0 && (
-                      <span className="text-destructive">
-                        {" "}
-                        · {groupLow} under 4
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <Table className="min-w-[52rem]">
-                  <TableHeader>
-                    <TableRow className="bg-muted/40 hover:bg-muted/40">
-                      <TableHead className="pl-5 text-xs">Colour</TableHead>
-                      <TableHead className="text-xs">Size</TableHead>
-                      <TableHead className="text-right text-xs">
-                        In stock
-                      </TableHead>
-                      <TableHead className="text-right text-xs">Sold</TableHead>
-                      <TableHead className="text-right text-xs">
-                        Received
-                      </TableHead>
-                      <TableHead className="text-right text-xs">
-                        Purchased
-                      </TableHead>
-                      <TableHead className="text-right text-xs">
-                        Spent
-                      </TableHead>
-                      <TableHead className="text-right text-xs">
-                        Shelf value
-                      </TableHead>
-                      <TableHead className="pr-5 text-right text-xs">
-                        Prints
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {group.rows.map((blank) => {
-                      const colour = optionValue(blank, "color");
-                      const hex =
-                        blank.options.find((o) =>
-                          isColourOption(o.name, o.type),
-                        )?.hex ?? swatches.get(colour);
-                      const value = shelfValue(blank);
-                      return (
-                        <TableRow key={blank.id}>
-                          <TableCell className="pl-5">
-                            <span className="inline-flex items-center gap-2 text-sm">
-                              {hex && (
-                                <span
-                                  aria-hidden
-                                  className="size-3.5 rounded-full ring-1 ring-foreground/20"
-                                  style={{ backgroundColor: hex }}
-                                />
-                              )}
-                              {colour}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            {optionValue(blank, "size")}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-right text-sm tabular-nums",
-                              blank.stock < LOW && "text-destructive",
-                            )}
-                          >
-                            {blank.stock}
-                          </TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {blank.sold}
-                          </TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {blank.received}
-                          </TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {blank.unit_cost === null
-                              ? "—"
-                              : formatPrice(blank.unit_cost)}
-                          </TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {formatPrice(blank.spent)}
-                          </TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {value === null ? "—" : formatPrice(value)}
-                          </TableCell>
-                          <TableCell className="pr-5 text-right text-sm tabular-nums">
-                            {blank.variant_count}
-                          </TableCell>
+                <button
+                  type="button"
+                  onClick={() => toggle(group.key)}
+                  aria-expanded={expanded}
+                  aria-controls={panel}
+                  className="flex w-full flex-col gap-3 px-5 py-4 text-left outline-none focus-visible:bg-muted sm:flex-row sm:items-center sm:gap-6"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <CaretDownIcon
+                      aria-hidden
+                      className={cn(
+                        "size-4 shrink-0 text-muted-foreground transition-transform duration-300",
+                        !expanded && "-rotate-90",
+                      )}
+                    />
+                    <h2 className="truncate font-serif text-xl">
+                      {group.garment}
+                    </h2>
+                  </div>
+                  <dl className="flex shrink-0 flex-wrap gap-x-6 gap-y-2 pl-6 text-sm sm:pl-0">
+                    <div>
+                      <dt className="eyebrow !text-xs">In stock</dt>
+                      <dd className="tabular-nums">
+                        {stock}
+                        {groupLow > 0 && (
+                          <span className="ml-2 rounded-control bg-destructive/10 px-1.5 py-0.5 text-xs text-destructive">
+                            {groupLow} under 4
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="eyebrow !text-xs">Sold</dt>
+                      <dd className="tabular-nums">{groupSold}</dd>
+                    </div>
+                  </dl>
+                </button>
+                {expanded && (
+                  <div
+                    id={panel}
+                    className="overflow-x-auto border-t border-border"
+                  >
+                    <Table className="min-w-[52rem]">
+                      <TableHeader>
+                        <TableRow className="bg-muted/40 hover:bg-muted/40">
+                          <TableHead className="pl-5 text-xs">Colour</TableHead>
+                          <TableHead className="text-xs">Size</TableHead>
+                          <TableHead className="text-right text-xs">
+                            In stock
+                          </TableHead>
+                          <TableHead className="text-right text-xs">
+                            Sold
+                          </TableHead>
+                          <TableHead className="text-right text-xs">
+                            Received
+                          </TableHead>
+                          <TableHead className="text-right text-xs">
+                            Purchased
+                          </TableHead>
+                          <TableHead className="text-right text-xs">
+                            Spent
+                          </TableHead>
+                          <TableHead className="text-right text-xs">
+                            Shelf value
+                          </TableHead>
+                          <TableHead className="pr-5 text-right text-xs">
+                            Prints
+                          </TableHead>
                         </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {group.rows.map((blank) => {
+                          const colour = optionValue(blank, "color");
+                          const hex =
+                            blank.options.find((o) =>
+                              isColourOption(o.name, o.type),
+                            )?.hex ?? swatches.get(colour);
+                          const value = shelfValue(blank);
+                          return (
+                            <TableRow key={blank.id}>
+                              <TableCell className="pl-5">
+                                <span className="inline-flex items-center gap-2 text-sm">
+                                  {hex && (
+                                    <span
+                                      aria-hidden
+                                      className="size-3.5 rounded-full ring-1 ring-foreground/20"
+                                      style={{ backgroundColor: hex }}
+                                    />
+                                  )}
+                                  {colour}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-sm">
+                                {optionValue(blank, "size")}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  "text-right text-sm tabular-nums",
+                                  blank.stock < LOW && "text-destructive",
+                                )}
+                              >
+                                {blank.stock}
+                              </TableCell>
+                              <TableCell className="text-right text-sm tabular-nums">
+                                {blank.sold}
+                              </TableCell>
+                              <TableCell className="text-right text-sm tabular-nums">
+                                {blank.received}
+                              </TableCell>
+                              <TableCell className="text-right text-sm tabular-nums">
+                                {blank.unit_cost === null
+                                  ? "—"
+                                  : formatPrice(blank.unit_cost)}
+                              </TableCell>
+                              <TableCell className="text-right text-sm tabular-nums">
+                                {formatPrice(blank.spent)}
+                              </TableCell>
+                              <TableCell className="text-right text-sm tabular-nums">
+                                {value === null ? "—" : formatPrice(value)}
+                              </TableCell>
+                              <TableCell className="pr-5 text-right text-sm tabular-nums">
+                                {blank.variant_count}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
               </section>
             );
           })}

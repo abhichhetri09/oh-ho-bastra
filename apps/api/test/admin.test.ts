@@ -451,6 +451,11 @@ describe("GET /admin/inventory", () => {
       "LOW-1",
       "IN-1",
     ]);
+    expect(res.body.data.rows[0]).toMatchObject({
+      blank_id: null,
+      blank_name: null,
+      blank_stock: null,
+    });
     expect(res.body.meta).toEqual({
       total: 3,
       total_pages: 1,
@@ -478,6 +483,31 @@ describe("GET /admin/inventory", () => {
 
     expect((await get("/inventory?hidden=true")).body.meta.total).toBe(4);
     expect((await get("/inventory?q=low")).body.meta.total).toBe(1);
+  });
+
+  it("includes the linked blank and its stock", async () => {
+    const product = await makeProduct("Linked Tee", {
+      stock: 10,
+      sku: "LNK-1",
+    });
+    const blank = await db.query(
+      `INSERT INTO blanks (name, stock) VALUES ('Linked blank', 2) RETURNING id`,
+    );
+    await db.query("UPDATE product_variants SET blank_id = $2 WHERE id = $1", [
+      product.variantId,
+      (blank.rows[0] as { id: string }).id,
+    ]);
+
+    const res = await get("/inventory?q=Linked");
+    expect(res.status).toBe(200);
+    expect(res.body.data.rows).toHaveLength(1);
+    expect(res.body.data.rows[0]).toMatchObject({
+      sku: "LNK-1",
+      blank_id: (blank.rows[0] as { id: string }).id,
+      blank_name: "Linked blank",
+      blank_stock: 2,
+      stock: 2,
+    });
   });
 
   it("is an empty page 1 with nothing on sale", async () => {

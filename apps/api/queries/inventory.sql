@@ -40,6 +40,9 @@ SELECT
     pv.is_active,
     p.is_active AS product_active,
     COALESCE(pv.images[1], p.images[1], '')::text AS image,
+    pv.blank_id,
+    b.name AS blank_name,
+    b.stock AS blank_stock,
     (
         SELECT COALESCE(
             json_agg(
@@ -55,6 +58,7 @@ SELECT
     ) AS options
 FROM product_variants pv
 JOIN products p ON p.id = pv.product_id
+LEFT JOIN blanks b ON b.id = pv.blank_id
 WHERE (sqlc.narg(pattern)::text IS NULL
        OR p.name ILIKE sqlc.narg(pattern)::text
        OR pv.sku ILIKE sqlc.narg(pattern)::text)

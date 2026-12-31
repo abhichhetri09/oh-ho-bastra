@@ -70,6 +70,7 @@ describe("admin product filters", () => {
         q: "  linen ",
         status: "inactive",
         category: "tops",
+        blank: "low",
       }),
     ).toEqual({
       ...EMPTY_FILTERS,
@@ -77,9 +78,14 @@ describe("admin product filters", () => {
       q: "linen",
       status: "inactive",
       category: "tops",
+      blank: "low",
     });
     expect(parseAdminProductFilters({ page: "-1", status: "deleted" })).toEqual(
       EMPTY_FILTERS,
+    );
+    expect(parseAdminProductFilters({ blank: "full" }).blank).toBe("");
+    expect(parseAdminProductFilters({ blank: "unlinked" }).blank).toBe(
+      "unlinked",
     );
     expect(parseAdminProductFilters({ page: "2.5" }).page).toBe(1);
     expect(parseAdminProductFilters({ q: ["a", "b"] }).q).toBe("a");
@@ -93,13 +99,17 @@ describe("admin product filters", () => {
       page: 2,
       q: "wool coat",
       status: "active" as const,
+      blank: "unlinked" as const,
     };
     expect(adminProductsQuery(f)).toEqual({
       page: 2,
       q: "wool coat",
       status: "active",
+      blank: "unlinked",
     });
-    expect(adminProductsSearch(f)).toBe("?q=wool+coat&status=active&page=2");
+    expect(adminProductsSearch(f)).toBe(
+      "?q=wool+coat&status=active&blank=unlinked&page=2",
+    );
     const sorted = { ...f, sort: "price" as const, dir: "asc" as const };
     expect(adminProductsQuery(sorted)).toMatchObject({
       sort: "price",

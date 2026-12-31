@@ -1848,6 +1848,12 @@ export type AdminInventoryRow = {
      */
     image: string;
     options: Array<VariantOption>;
+    blank_id: string | null;
+    blank_name: string | null;
+    /**
+     * Linked blank stock; null when the variant has no blank
+     */
+    blank_stock: number | null;
 };
 
 /**

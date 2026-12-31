@@ -48,7 +48,7 @@ export function FilterableHead<V extends string>({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          className="max-h-80 w-48 overflow-y-auto p-1"
+          className="max-h-80 w-56 overflow-y-auto p-1"
         >
           <DropdownMenuRadioGroup
             value={value}

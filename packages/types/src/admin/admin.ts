@@ -558,6 +558,13 @@ export const AdminInventoryRowSchema = z
     product_active: z.boolean(),
     image: z.string().describe("The variant's first image, else the product's"),
     options: z.array(VariantOptionSchema),
+    blank_id: Uuid.nullable(),
+    blank_name: z.string().nullable(),
+    blank_stock: z
+      .int()
+      .nonnegative()
+      .nullable()
+      .describe("Linked blank stock; null when the variant has no blank"),
   })
   .meta({ id: "AdminInventoryRow" });
 export type AdminInventoryRow = z.infer<typeof AdminInventoryRowSchema>;

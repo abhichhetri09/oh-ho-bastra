@@ -370,6 +370,20 @@ export function InventoryTable({
                               </span>
                             )}
                           </span>
+                          <span
+                            className={cn(
+                              "block truncate text-[0.6875rem]",
+                              !row.blank_name ||
+                                (row.blank_stock !== null &&
+                                  row.blank_stock < 4)
+                                ? "text-clay"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {row.blank_name
+                              ? `${row.blank_name} · ${row.blank_stock ?? row.stock} left`
+                              : "Not linked"}
+                          </span>
                         </div>
                       </div>
                     </TableCell>

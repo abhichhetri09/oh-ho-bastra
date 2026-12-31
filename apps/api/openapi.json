@@ -5186,6 +5186,27 @@
             "items": {
               "$ref": "#/components/schemas/VariantOption"
             }
+          },
+          "blank_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "blank_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blank_stock": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Linked blank stock; null when the variant has no blank"
           }
         },
         "required": [
@@ -5198,7 +5219,10 @@
           "is_active",
           "product_active",
           "image",
-          "options"
+          "options",
+          "blank_id",
+          "blank_name",
+          "blank_stock"
         ]
       },
       "StockLevel": {
