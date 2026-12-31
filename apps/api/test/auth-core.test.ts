@@ -38,9 +38,9 @@ const testConfig = (): Config =>
     jwtAccessSecret: "a".repeat(32),
     jwtRefreshSecret: "r".repeat(32),
     accessTokenTtl: 15 * 60 * SECOND,
-    refreshTokenTtl: 30 * DAY,
+    refreshTokenTtl: 7 * DAY,
     refreshReuseWindow: 30 * SECOND,
-    maxSessionAge: 90 * DAY,
+    maxSessionAge: 7 * DAY,
   }) as Config;
 
 const testUser = (): User => ({
@@ -99,14 +99,14 @@ describe("decide", () => {
 });
 
 describe("nextExpiry", () => {
-  const ttl = 30 * DAY;
-  const maxAge = 90 * DAY;
+  const ttl = 7 * DAY;
+  const maxAge = 7 * DAY;
   const created = new Date(Date.UTC(2026, 0, 1));
   const at = (days: number) => new Date(created.getTime() + days * DAY);
   it.each([
-    ["fresh session slides by ttl", at(0), at(30)],
-    ["mid-life slides by ttl", at(30), at(60)],
-    ["near the cap is clamped", at(80), at(90)],
+    ["fresh session lasts a week", at(0), at(7)],
+    ["a refresh before the week is clamped to login plus 7 days", at(3), at(7)],
+    ["near the end is still clamped", at(6), at(7)],
   ])("%s", (_name, now, want) => {
     expect(nextExpiry(created, now, ttl, maxAge).getTime()).toBe(
       want.getTime(),

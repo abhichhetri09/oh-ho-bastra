@@ -21,6 +21,5 @@ registry.registerComponent("securitySchemes", REFRESH_COOKIE, {
   type: "apiKey",
   in: "cookie",
   name: "refresh_token",
-  description:
-    "HTTP-only refresh token cookie for the session (30 days rolling, at most 90 days).",
+  description: "HTTP-only refresh token cookie for the session (7 days).",
 });

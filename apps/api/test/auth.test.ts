@@ -183,9 +183,9 @@ describe("POST /auth/register", () => {
     expect(c.access_token).toMatchObject({ httpOnly: true, maxAge: 15 * 60 });
     expect(c.refresh_token!.httpOnly).toBe(true);
     expect(c.is_logged_in).toMatchObject({ httpOnly: false, value: "true" });
-    const thirtyDays = 30 * 24 * 3600;
-    expect(c.refresh_token!.maxAge).toBeGreaterThan(thirtyDays - 5);
-    expect(c.refresh_token!.maxAge).toBeLessThanOrEqual(thirtyDays);
+    const sevenDays = 7 * 24 * 3600;
+    expect(c.refresh_token!.maxAge).toBeGreaterThan(sevenDays - 5);
+    expect(c.refresh_token!.maxAge).toBeLessThanOrEqual(sevenDays);
     expect(c.is_logged_in!.maxAge).toBe(c.refresh_token!.maxAge);
   });
 
@@ -431,7 +431,7 @@ describe("POST /auth/refresh", () => {
   it("never extends a session past the max session age", async () => {
     const { user, cookie } = await loggedIn();
     await db.query(
-      "UPDATE sessions SET created_at = now() - interval '89 days' WHERE user_id = $1",
+      "UPDATE sessions SET created_at = now() - interval '6 days' WHERE user_id = $1",
       [user.id],
     );
     const res = await refresh(cookie);

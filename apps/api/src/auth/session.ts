@@ -62,8 +62,8 @@ export function decide(
 }
 
 /**
- * Slides the session by the refresh TTL but never past createdAt + maxAge,
- * so an active session still ends eventually.
+ * Slides the session by the refresh TTL but never past createdAt + maxAge.
+ * With both set to a week, a session ends seven days after login.
  */
 export function nextExpiry(
   createdAt: Date,

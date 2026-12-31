@@ -119,9 +119,9 @@ export function loadConfig(): Config {
     googleClientSecret: env("GOOGLE_CLIENT_SECRET"),
     googleRedirectUri: env("GOOGLE_REDIRECT_URI"),
     accessTokenTtl: 15 * MINUTE,
-    refreshTokenTtl: 30 * DAY,
+    refreshTokenTtl: 7 * DAY,
     refreshReuseWindow: 30_000,
-    maxSessionAge: 90 * DAY,
+    maxSessionAge: 7 * DAY,
   };
 }
 
