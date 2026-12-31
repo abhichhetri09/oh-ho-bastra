@@ -7203,7 +7203,7 @@
           "spent": {
             "type": "integer",
             "minimum": 0,
-            "description": "Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it"
+            "description": "Cents spent on this blank: pieces received times its purchased price when that price is set, otherwise the sum of saved purchases"
           },
           "created_at": {
             "type": "string",
@@ -7360,7 +7360,7 @@
           "spent": {
             "type": "integer",
             "minimum": 0,
-            "description": "Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it"
+            "description": "Cents spent on this blank: pieces received times its purchased price when that price is set, otherwise the sum of saved purchases"
           },
           "created_at": {
             "type": "string",
@@ -7477,7 +7477,7 @@
               ]
             },
             "maxItems": 200,
-            "description": "Starting stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank that already exists keeps its own count."
+            "description": "Stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank already in this garment takes this count. A blank of that name that is not in the garment yet keeps its own count."
           }
         },
         "required": [
@@ -7485,7 +7485,7 @@
           "options",
           "stock"
         ],
-        "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank of that name already joins the garment and keeps its stock. counts sets the starting stock and price of each combination."
+        "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank already in this garment takes the count sent for it. A blank of that name that is not in the garment yet joins it and keeps its stock. counts sets the stock and price of each combination."
       },
       "BlankResponse": {
         "type": "object",
@@ -17413,7 +17413,7 @@
           "Admin"
         ],
         "summary": "Make a garment's blanks",
-        "description": "One blank per combination of the options, named \"Garment, Black, M\". counts sets each colour and size's starting stock and purchased price; a combination left out uses stock and unit_cost. A blank of that name already joins the garment and keeps its stock, so a resend is harmless.",
+        "description": "One blank per combination of the options, named \"Garment, Black, M\". counts sets each colour and size's stock and purchased price; a combination left out uses stock and unit_cost. A blank already in this garment takes the count sent for it. A blank of that name that is not in the garment yet joins it and keeps its stock.",
         "security": [
           {
             "accessTokenCookie": []

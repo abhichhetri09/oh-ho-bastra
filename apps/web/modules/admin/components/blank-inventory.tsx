@@ -298,10 +298,10 @@ export function BlankInventory() {
                             Purchased
                           </TableHead>
                           <TableHead className="text-right text-xs">
-                            Spent
+                            Spent(€)
                           </TableHead>
                           <TableHead className="text-right text-xs">
-                            Shelf value
+                            Shelf value(€)
                           </TableHead>
                           <TableHead className="pr-5 text-right text-xs">
                             Prints

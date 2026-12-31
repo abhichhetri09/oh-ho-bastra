@@ -81,10 +81,11 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
 
   /**
    * Makes a garment: one blank per combination of its options, named
-   * "Classic tee, Black, M". counts sets each colour and size's starting
-   * stock and purchased price; a combination left out uses stock and
-   * unit_cost. A blank of that name already joins the garment and keeps
-   * its counted stock, so sending it again is harmless.
+   * "Classic tee, Black, M". counts sets each colour and size's stock
+   * and purchased price; a combination left out uses stock and unit_cost.
+   * A blank already in this garment takes the count sent for it. A blank
+   * of that name that is not in the garment yet joins it and keeps its
+   * counted stock.
    */
   admin.post("/garments", async (req, res) => {
     const body = parseBody(GarmentBodySchema, req, res);
@@ -97,18 +98,52 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     );
     const blanks = await withTx(db, async (tx) => {
       const out = [];
+      // Blanks already in this garment can be recounted. A name match
+      // that is not in the garment yet is adopted and keeps its count.
+      const already = new Map(
+        (await listGarmentBlanks(tx, body.garment)).map((b) => [
+          b.name.toLowerCase(),
+          b,
+        ]),
+      );
       for (const combo of combinations(lists)) {
         const key = combo.map((o) => o.value).join("|");
         const entry = counts.get(key);
+        const name = [body.garment, ...combo.map((o) => o.value)].join(", ");
+        const stock = entry?.stock ?? body.stock;
+        const prior = already.get(name.toLowerCase());
         const blank = await upsertGarmentBlank(tx, {
-          name: [body.garment, ...combo.map((o) => o.value)].join(", "),
-          stock: entry?.stock ?? body.stock,
+          name,
+          // A blank already counted keeps that count until the update
+          // below, so an adopted blank is not overwritten on the way in.
+          stock: prior ? prior.stock : stock,
           garment: body.garment,
           // pg would send a JS array as a Postgres array, not JSON
           options: JSON.stringify(combo),
           unit_cost: entry?.unit_cost ?? body.unit_cost ?? null,
         });
         if (!blank) throw new Error("upsert garment blank returned no row");
+        if (prior && blank.stock !== stock) {
+          const counted = await updateBlank(tx, {
+            id: blank.id,
+            name: blank.name,
+            stock,
+            price: blank.price,
+            unit_cost: blank.unit_cost,
+            garment: blank.garment,
+            options: JSON.stringify(combo),
+          });
+          if (!counted) throw new Error("update garment blank returned no row");
+          // A higher count is stock added, at the cost just saved.
+          out.push(
+            (await noteBlankPurchase(
+              tx,
+              counted.id,
+              Math.max(counted.received - blank.received, 0),
+            )) ?? counted,
+          );
+          continue;
+        }
         // A new blank, or one whose cost is being entered, records what
         // was bought. Existing purchase rows stay as they were.
         out.push((await noteBlankPurchase(tx, blank.id, 0)) ?? blank);

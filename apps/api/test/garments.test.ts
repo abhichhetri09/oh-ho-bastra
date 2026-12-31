@@ -106,6 +106,55 @@ describe("garments", () => {
     });
   });
 
+  it("recounts a blank already in the garment, and leaves an adopted blank's count", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    const adopted = (await createBlank(db, {
+      name: `${garment}, White`,
+      stock: 9,
+      price: null,
+      unit_cost: null,
+      garment: null,
+      options: null,
+    }))!;
+    const first = await saveGarment({
+      garment,
+      options: [{ name: "Colour", type: "color", values: ["Black", "White"] }],
+      stock: 4,
+      unit_cost: 1000,
+    });
+    expect(first.status).toBe(201);
+    expect(
+      first.body.data.find((b: { id: string }) => b.id === adopted.id),
+    ).toMatchObject({ stock: 9, garment });
+
+    const black = first.body.data.find(
+      (b: { name: string }) => b.name === `${garment}, Black`,
+    ) as { id: string; received: number };
+    const again = await saveGarment({
+      garment,
+      options: [{ name: "Colour", type: "color", values: ["Black", "White"] }],
+      stock: 0,
+      counts: [
+        { values: ["Black"], stock: 7, unit_cost: 1000 },
+        { values: ["White"], stock: 2, unit_cost: 1000 },
+      ],
+    });
+    expect(again.status).toBe(201);
+    expect(
+      Object.fromEntries(
+        again.body.data.map(
+          (b: { name: string; stock: number; received: number }) => [
+            b.name,
+            { stock: b.stock, received: b.received },
+          ],
+        ),
+      ),
+    ).toEqual({
+      [`${garment}, Black`]: { stock: 7, received: black.received + 3 },
+      [`${garment}, White`]: { stock: 2, received: 9 },
+    });
+  });
+
   it("starts each new colour and size with its own count", async () => {
     const garment = `Tee ${randomUUID().slice(0, 6)}`;
     const res = await saveGarment({

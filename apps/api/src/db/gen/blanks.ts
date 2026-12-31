@@ -5,9 +5,10 @@ import type { Queryable } from "../queryable";
 // Blanks: plain garments printed to order, whose stock their variants share
 // (see migrations/000038_blanks.up.sql).
 // units_received is the pieces ever added; the API calls it received.
-// spent is the sum of saved purchases, in cents.
+// spent is pieces received times the blank's purchased price when that
+// price is set; otherwise the sum of saved purchases, in cents.
 // Every blank by name, with how many variants draw on it and how many pieces sold.
-export const listBlanksSql = "\nSELECT\n    b.id, b.name, b.stock, b.units_received AS received,\n    b.created_at, b.updated_at, b.garment, b.options, b.price, b.unit_cost,\n    COALESCE((\n        SELECT SUM(p.quantity::bigint * p.unit_cost)\n        FROM blank_purchases p\n        WHERE p.blank_id = b.id\n    ), 0)::bigint AS spent,\n    (SELECT COUNT(*) FROM product_variants pv WHERE pv.blank_id = b.id)::int AS variant_count,\n    -- Pieces still counted as sold: paid orders, minus shortfalls and restocked refunds.\n    COALESCE((\n        SELECT SUM(\n            GREATEST(\n                oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),\n                0\n            )\n        )\n        FROM order_items oi\n        JOIN orders o ON o.id = oi.order_id\n        JOIN product_variants pv ON pv.id = oi.variant_id\n        LEFT JOIN (\n            SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked\n            FROM order_refund_items ori\n            JOIN order_refunds rf ON rf.id = ori.refund_id\n            WHERE rf.status = 'succeeded'\n            GROUP BY ori.order_item_id\n        ) r ON r.order_item_id = oi.id\n        WHERE pv.blank_id = b.id\n          AND o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')\n    ), 0)::int AS sold\nFROM blanks b\nORDER BY lower(b.name)";
+export const listBlanksSql = "\nSELECT\n    b.id, b.name, b.stock, b.units_received AS received,\n    b.created_at, b.updated_at, b.garment, b.options, b.price, b.unit_cost,\n    CASE\n        WHEN b.unit_cost IS NOT NULL THEN (b.units_received::bigint * b.unit_cost)\n        ELSE COALESCE((\n            SELECT SUM(p.quantity::bigint * p.unit_cost)\n            FROM blank_purchases p\n            WHERE p.blank_id = b.id\n        ), 0)\n    END::bigint AS spent,\n    (SELECT COUNT(*) FROM product_variants pv WHERE pv.blank_id = b.id)::int AS variant_count,\n    -- Pieces still counted as sold: paid orders, minus shortfalls and restocked refunds.\n    COALESCE((\n        SELECT SUM(\n            GREATEST(\n                oi.quantity - oi.stock_shortfall - COALESCE(r.restocked, 0),\n                0\n            )\n        )\n        FROM order_items oi\n        JOIN orders o ON o.id = oi.order_id\n        JOIN product_variants pv ON pv.id = oi.variant_id\n        LEFT JOIN (\n            SELECT ori.order_item_id, SUM(ori.restocked)::int AS restocked\n            FROM order_refund_items ori\n            JOIN order_refunds rf ON rf.id = ori.refund_id\n            WHERE rf.status = 'succeeded'\n            GROUP BY ori.order_item_id\n        ) r ON r.order_item_id = oi.id\n        WHERE pv.blank_id = b.id\n          AND o.status IN ('paid', 'shipped', 'delivered', 'partially_refunded')\n    ), 0)::int AS sold\nFROM blanks b\nORDER BY lower(b.name)";
 
 export interface ListBlanksRow {
   id: string;
@@ -30,7 +31,7 @@ export async function listBlanks(db: Queryable): Promise<ListBlanksRow[]> {
   return rows as ListBlanksRow[];
 }
 
-export const getBlankSql = "SELECT\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    COALESCE((\n        SELECT SUM(p.quantity::bigint * p.unit_cost)\n        FROM blank_purchases p\n        WHERE p.blank_id = blanks.id\n    ), 0)::bigint AS spent\nFROM blanks WHERE blanks.id = $1";
+export const getBlankSql = "SELECT\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    CASE\n        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)\n        ELSE COALESCE((\n            SELECT SUM(p.quantity::bigint * p.unit_cost)\n            FROM blank_purchases p\n            WHERE p.blank_id = blanks.id\n        ), 0)\n    END::bigint AS spent\nFROM blanks WHERE blanks.id = $1";
 
 export interface GetBlankRow {
   id: string;
@@ -52,7 +53,7 @@ export async function getBlank(db: Queryable, id: string): Promise<GetBlankRow |
 }
 
 // A blank on its own, or one colour and size of a garment (its options set).
-export const createBlankSql = "INSERT INTO blanks (name, stock, price, unit_cost, garment, options)\nVALUES (\n    $1, $2, $3, $4, $5,\n    COALESCE($6::jsonb, '[]'::jsonb)\n)\nRETURNING\n    id, name, stock, units_received AS received,\n    created_at, updated_at, garment, options, price, unit_cost,\n    0::bigint AS spent";
+export const createBlankSql = "INSERT INTO blanks (name, stock, price, unit_cost, garment, options)\nVALUES (\n    $1, $2, $3, $4, $5,\n    COALESCE($6::jsonb, '[]'::jsonb)\n)\nRETURNING\n    id, name, stock, units_received AS received,\n    created_at, updated_at, garment, options, price, unit_cost,\n    CASE\n        WHEN unit_cost IS NOT NULL THEN (units_received::bigint * unit_cost)\n        ELSE 0\n    END::bigint AS spent";
 
 export interface CreateBlankParams {
   name: string;
@@ -85,7 +86,7 @@ export async function createBlank(db: Queryable, p: CreateBlankParams): Promise<
 // The name, the counted stock (an absolute value; the variants on it take
 // the count), the purchase cost, and the garment it belongs to (with its
 // options) or none. A price left out stays as it was.
-export const updateBlankSql = "UPDATE blanks SET\n    name = $1,\n    -- A higher count is stock added. Sales never write this row's count\n    -- through here, so the total stays when an order takes units.\n    -- Parentheses: sqlc misreads a bare column after a minus.\n    units_received = units_received + GREATEST(($2) - (stock), 0),\n    stock = $2,\n    price = COALESCE($3, price),\n    unit_cost = COALESCE($4, unit_cost),\n    garment = $5,\n    options = COALESCE($6::jsonb, '[]'::jsonb),\n    updated_at = now()\nWHERE blanks.id = $7\nRETURNING\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    COALESCE((\n        SELECT SUM(p.quantity::bigint * p.unit_cost)\n        FROM blank_purchases p\n        WHERE p.blank_id = blanks.id\n    ), 0)::bigint AS spent";
+export const updateBlankSql = "UPDATE blanks SET\n    name = $1,\n    -- A higher count is stock added. Sales never write this row's count\n    -- through here, so the total stays when an order takes units.\n    -- Parentheses: sqlc misreads a bare column after a minus.\n    units_received = units_received + GREATEST(($2) - (stock), 0),\n    stock = $2,\n    price = COALESCE($3, price),\n    unit_cost = COALESCE($4, unit_cost),\n    garment = $5,\n    options = COALESCE($6::jsonb, '[]'::jsonb),\n    updated_at = now()\nWHERE blanks.id = $7\nRETURNING\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    CASE\n        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)\n        ELSE COALESCE((\n            SELECT SUM(p.quantity::bigint * p.unit_cost)\n            FROM blank_purchases p\n            WHERE p.blank_id = blanks.id\n        ), 0)\n    END::bigint AS spent";
 
 export interface UpdateBlankParams {
   name: string;
@@ -179,7 +180,7 @@ export async function lockBlanksOfVariants(db: Queryable, ids: string[]): Promis
 // One colour and size of a garment. A blank of that name already (made by
 // hand) joins the garment and keeps its counted stock. clock_timestamp()
 // keeps the order they were made in within one transaction.
-export const upsertGarmentBlankSql = "INSERT INTO blanks (name, stock, garment, options, unit_cost, created_at)\nVALUES ($1, $2, $3, $4, $5, clock_timestamp())\nON CONFLICT (lower(name)) DO UPDATE SET\n    garment = EXCLUDED.garment,\n    options = EXCLUDED.options,\n    unit_cost = COALESCE(EXCLUDED.unit_cost, blanks.unit_cost),\n    updated_at = now()\nRETURNING\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    COALESCE((\n        SELECT SUM(p.quantity::bigint * p.unit_cost)\n        FROM blank_purchases p\n        WHERE p.blank_id = blanks.id\n    ), 0)::bigint AS spent";
+export const upsertGarmentBlankSql = "INSERT INTO blanks (name, stock, garment, options, unit_cost, created_at)\nVALUES ($1, $2, $3, $4, $5, clock_timestamp())\nON CONFLICT (lower(name)) DO UPDATE SET\n    garment = EXCLUDED.garment,\n    options = EXCLUDED.options,\n    unit_cost = COALESCE(EXCLUDED.unit_cost, blanks.unit_cost),\n    updated_at = now()\nRETURNING\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    CASE\n        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)\n        ELSE COALESCE((\n            SELECT SUM(p.quantity::bigint * p.unit_cost)\n            FROM blank_purchases p\n            WHERE p.blank_id = blanks.id\n        ), 0)\n    END::bigint AS spent";
 
 export interface UpsertGarmentBlankParams {
   name: string;
@@ -209,7 +210,7 @@ export async function upsertGarmentBlank(db: Queryable, p: UpsertGarmentBlankPar
 }
 
 // A garment's blanks, in the order they were made.
-export const listGarmentBlanksSql = "SELECT\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    COALESCE((\n        SELECT SUM(p.quantity::bigint * p.unit_cost)\n        FROM blank_purchases p\n        WHERE p.blank_id = blanks.id\n    ), 0)::bigint AS spent\nFROM blanks\nWHERE lower(blanks.garment) = lower($1)\nORDER BY created_at, lower(name)";
+export const listGarmentBlanksSql = "SELECT\n    blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,\n    blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,\n    blanks.price, blanks.unit_cost,\n    CASE\n        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)\n        ELSE COALESCE((\n            SELECT SUM(p.quantity::bigint * p.unit_cost)\n            FROM blank_purchases p\n            WHERE p.blank_id = blanks.id\n        ), 0)\n    END::bigint AS spent\nFROM blanks\nWHERE lower(blanks.garment) = lower($1)\nORDER BY created_at, lower(name)";
 
 export interface ListGarmentBlanksRow {
   id: string;

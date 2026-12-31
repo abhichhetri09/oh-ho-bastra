@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import type {
   AdminInventoryResponse,
+  AdminInventoryRow,
   InventorySort,
   SortDir,
   StockLevel,
@@ -27,6 +28,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -49,6 +51,31 @@ import { StockInput } from "./stock-input";
 
 const PATH = "/admin/inventory";
 const ALL = "all";
+
+function isSizeName(name: string) {
+  return /^(sizes?)$/i.test(name.trim());
+}
+
+function isColourOption(name: string, type: string) {
+  return type === "color" || /^(colou?rs?)$/i.test(name.trim());
+}
+
+function optionOf(row: AdminInventoryRow, kind: "size" | "colour") {
+  return row.options.find((o) =>
+    kind === "size" ? isSizeName(o.name) : isColourOption(o.name, o.type),
+  );
+}
+
+/** Option lists on this page besides colour and size, in first-seen order. */
+function extraOptionNames(rows: AdminInventoryRow[]) {
+  const names: string[] = [];
+  for (const row of rows)
+    for (const o of row.options) {
+      if (isSizeName(o.name) || isColourOption(o.name, o.type)) continue;
+      if (!names.includes(o.name)) names.push(o.name);
+    }
+  return names;
+}
 
 const tabs: {
   label: string;
@@ -128,6 +155,8 @@ export function InventoryTable({
   }
 
   const rows = inventory.data?.data.rows ?? [];
+  const extras = extraOptionNames(rows);
+  const cols = 6 + extras.length;
   const counts = inventory.data?.data.counts;
   const meta = inventory.data?.meta;
   const filtered = Boolean(filters.q || filters.category || filters.hidden);
@@ -258,15 +287,20 @@ export function InventoryTable({
           inventory.isPlaceholderData && "opacity-60",
         )}
       >
-        <Table className="min-w-[40rem]">
+        <Table className="min-w-[44rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <SortableHead
                 field="name"
-                label="Variant"
+                label="Product"
                 natural="asc"
                 {...sortProps}
               />
+              <TableHead>Colour</TableHead>
+              <TableHead>Size</TableHead>
+              {extras.map((name) => (
+                <TableHead key={name}>{name}</TableHead>
+              ))}
               <SortableHead
                 field="sku"
                 label="SKU"
@@ -294,14 +328,14 @@ export function InventoryTable({
             {inventory.isPending ? (
               Array.from({ length: 8 }, (_, i) => (
                 <TableRow key={i}>
-                  <TableCell colSpan={4}>
+                  <TableCell colSpan={cols}>
                     <Skeleton className="h-10" />
                   </TableCell>
                 </TableRow>
               ))
             ) : inventory.isError && !outOfRange ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-16 text-center">
+                <TableCell colSpan={cols} className="py-16 text-center">
                   <p className="mb-4 text-sm text-muted-foreground">
                     The inventory couldn&apos;t load.
                   </p>
@@ -312,7 +346,7 @@ export function InventoryTable({
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-16 text-center">
+                <TableCell colSpan={cols} className="py-16 text-center">
                   <p className="font-serif text-2xl">
                     {filters.stock === "out" && !filtered
                       ? "Nothing is sold out."
@@ -328,6 +362,8 @@ export function InventoryTable({
             ) : (
               rows.map((row) => {
                 const options = optionSummary(row);
+                const colour = optionOf(row, "colour");
+                const size = optionOf(row, "size");
                 const label = options
                   ? `${row.product_name}, ${options}`
                   : row.product_name;
@@ -362,14 +398,11 @@ export function InventoryTable({
                           >
                             {row.product_name}
                           </Link>
-                          <span className="block truncate text-[0.6875rem] text-muted-foreground">
-                            {options || "One size"}
-                            {hidden && (
-                              <span className="ml-2 font-mono text-[0.5625rem] tracking-[0.14em] uppercase">
-                                Hidden
-                              </span>
-                            )}
-                          </span>
+                          {hidden && (
+                            <span className="block font-mono text-[0.5625rem] tracking-[0.14em] text-muted-foreground uppercase">
+                              Hidden
+                            </span>
+                          )}
                           <span
                             className={cn(
                               "block truncate text-[0.6875rem]",
@@ -387,7 +420,32 @@ export function InventoryTable({
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-[0.6875rem] text-muted-foreground">
+                    <TableCell>
+                      {colour ? (
+                        <span className="inline-flex items-center gap-2">
+                          {colour.hex && (
+                            <span
+                              aria-hidden
+                              className="size-3.5 rounded-full ring-1 ring-foreground/20"
+                              style={{ backgroundColor: colour.hex }}
+                            />
+                          )}
+                          {colour.value}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell>{size?.value ?? "—"}</TableCell>
+                    {extras.map((name) => (
+                      <TableCell key={name}>
+                        {row.options.find((o) => o.name === name)?.value ?? "—"}
+                      </TableCell>
+                    ))}
+                    <TableCell
+                      className="max-w-[8.5rem] truncate font-mono text-[0.6875rem] text-muted-foreground"
+                      title={row.sku ?? undefined}
+                    >
                       {row.sku ?? "—"}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">

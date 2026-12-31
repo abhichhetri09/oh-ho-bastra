@@ -34,9 +34,9 @@ export type GarmentDraft = {
 };
 
 /**
- * Makes a garment's blanks in one go, or adds colours and sizes to one:
- * one blank per combination of the values picked. Blanks it already has
- * keep their stock; each colour and size has its own purchase cost.
+ * Makes a garment's blanks in one go, or edits one: one blank per
+ * combination of the values picked. Each colour and size has its own
+ * count and purchase cost, including the ones already there.
  */
 export function GarmentDialog({
   open,
@@ -45,7 +45,7 @@ export function GarmentDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  /** An existing garment, to add colours and sizes and set each item's price. */
+  /** An existing garment, to add colours and sizes and set each item's count and price. */
   editing?: GarmentDraft | null;
 }) {
   return (
@@ -76,7 +76,13 @@ function GarmentForm({
   const [picked, setPicked] = useState<Record<string, string[]>>(
     editing?.picked ?? {},
   );
-  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [counts, setCounts] = useState<Record<string, string>>(() => {
+    const next: Record<string, string> = {};
+    for (const [key, item] of Object.entries(editing?.items ?? {})) {
+      next[key] = String(item.stock);
+    }
+    return next;
+  });
   const [prices, setPrices] = useState<Record<string, string>>(() => {
     const next: Record<string, string> = {};
     for (const [key, item] of Object.entries(editing?.items ?? {})) {
@@ -96,7 +102,14 @@ function GarmentForm({
     success: (blanks, b) => `${b.garment}: ${blanks.length} blanks saved`,
     failure: "Couldn't save the garment.",
     quietOnFieldErrors: true,
-    invalidate: [adminKeys.blanks(), adminKeys.garments()],
+    invalidate: [
+      adminKeys.blanks(),
+      adminKeys.garments(),
+      adminKeys.products(),
+      adminKeys.inventory(),
+      adminKeys.stats(),
+      adminKeys.counts(),
+    ],
     onSuccess: onDone,
   });
 
@@ -136,11 +149,11 @@ function GarmentForm({
     setError(null);
   }
 
-  function fillNew() {
+  function fillCounts() {
     const next = fill.trim() === "" ? "0" : fill;
     setCounts((c) => {
       const out = { ...c };
-      for (const combo of fresh) out[combo.join("|")] = next;
+      for (const combo of combos) out[combo.join("|")] = next;
       return out;
     });
     setError(null);
@@ -183,12 +196,7 @@ function GarmentForm({
       const cents = toCents((prices[key] ?? "").replace(",", "."));
       return {
         values,
-        // An existing blank keeps its count; the API ignores this stock.
-        stock: existing.has(key)
-          ? (editing?.items[key]?.stock ?? 0)
-          : raw === ""
-            ? 0
-            : Number(raw),
+        stock: raw === "" ? 0 : Number(raw),
         unit_cost: cents ?? NaN,
       };
     });
@@ -239,7 +247,7 @@ function GarmentForm({
         </DialogTitle>
         <DialogDescription className="text-sm">
           {editing
-            ? "Tick any new colours or sizes, and set each item's purchased price. What's already here keeps its stock count. A new price applies to later purchases; spend already recorded stays."
+            ? "Tick any new colours or sizes, and set each item's purchased price and how many you have. A higher count is a new purchase. Spend uses each item's purchased price."
             : "The plain piece you print on, like a t-shirt. Tick every colour and size you keep, then set each item's purchased price and how many you have."}
         </DialogDescription>
       </DialogHeader>
@@ -361,36 +369,30 @@ function GarmentForm({
             >
               Use price for all
             </Button>
-            {fresh.length > 0 && (
-              <>
-                <Input
-                  value={fill}
-                  inputMode="numeric"
-                  onChange={(e) =>
-                    setFill(e.target.value.replace(/\D/g, "").slice(0, 5))
-                  }
-                  placeholder="Same count for all"
-                  aria-label="Same count for every new colour and size"
-                  className="h-9 sm:max-w-40"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={fillNew}
-                >
-                  Use count for all
-                </Button>
-              </>
-            )}
+            <Input
+              value={fill}
+              inputMode="numeric"
+              onChange={(e) =>
+                setFill(e.target.value.replace(/\D/g, "").slice(0, 5))
+              }
+              placeholder="Same count for all"
+              aria-label="Same count for every colour and size"
+              className="h-9 sm:max-w-40"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={fillCounts}
+            >
+              Use count for all
+            </Button>
           </div>
           <ItemGrid
             options={options}
             combos={combos}
             counts={counts}
             prices={prices}
-            existing={existing}
-            stocks={editing?.items ?? {}}
             swatches={swatches}
             onCount={setCount}
             onPrice={setPrice}
@@ -406,11 +408,11 @@ function GarmentForm({
                 <>
                   <strong className="font-medium tabular-nums">{added}</strong>{" "}
                   new colour &amp; size {added === 1 ? "item" : "items"} will be
-                  added. The {combos.length - added} already here stay as they
-                  are.
+                  added. The {combos.length - added} already here keep the
+                  counts and prices you set.
                 </>
               ) : (
-                "Nothing new to add: only each item's purchased price will change."
+                "Nothing new to add: each item's purchased price and count can change."
               )
             ) : (
               <>
@@ -462,8 +464,6 @@ function ItemGrid({
   combos,
   counts,
   prices,
-  existing,
-  stocks,
   swatches,
   onCount,
   onPrice,
@@ -472,8 +472,6 @@ function ItemGrid({
   combos: string[][];
   counts: Record<string, string>;
   prices: Record<string, string>;
-  existing: Set<string>;
-  stocks: Record<string, { stock: number; unitCost: number | null }>;
   swatches: Map<string, string>;
   onCount: (key: string, value: string) => void;
   onPrice: (key: string, value: string) => void;
@@ -496,7 +494,6 @@ function ItemGrid({
           {combos.map((combo) => {
             const key = combo.join("|");
             const label = combo.join(", ");
-            const kept = existing.has(key);
             return (
               <tr key={key} className="border-b border-border last:border-0">
                 {combo.map((value, i) => (
@@ -524,20 +521,14 @@ function ItemGrid({
                   />
                 </td>
                 <td className="px-3 py-1.5 text-right">
-                  {kept ? (
-                    <span className="inline-block w-16 text-right text-muted-foreground tabular-nums">
-                      {stocks[key]?.stock ?? 0}
-                    </span>
-                  ) : (
-                    <input
-                      value={counts[key] ?? ""}
-                      inputMode="numeric"
-                      onChange={(e) => onCount(key, e.target.value)}
-                      placeholder="0"
-                      aria-label={`Stock of ${label}`}
-                      className="h-9 w-16 rounded-field border border-input bg-background px-2 text-right text-sm tabular-nums outline-none focus:border-ring"
-                    />
-                  )}
+                  <input
+                    value={counts[key] ?? ""}
+                    inputMode="numeric"
+                    onChange={(e) => onCount(key, e.target.value)}
+                    placeholder="0"
+                    aria-label={`Stock of ${label}`}
+                    className="h-9 w-16 rounded-field border border-input bg-background px-2 text-right text-sm tabular-nums outline-none focus:border-ring"
+                  />
                 </td>
               </tr>
             );

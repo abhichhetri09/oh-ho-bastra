@@ -1,18 +1,22 @@
 -- Blanks: plain garments printed to order, whose stock their variants share
 -- (see migrations/000038_blanks.up.sql).
 -- units_received is the pieces ever added; the API calls it received.
--- spent is the sum of saved purchases, in cents.
+-- spent is pieces received times the blank's purchased price when that
+-- price is set; otherwise the sum of saved purchases, in cents.
 
 -- name: ListBlanks :many
 -- Every blank by name, with how many variants draw on it and how many pieces sold.
 SELECT
     b.id, b.name, b.stock, b.units_received AS received,
     b.created_at, b.updated_at, b.garment, b.options, b.price, b.unit_cost,
-    COALESCE((
-        SELECT SUM(p.quantity::bigint * p.unit_cost)
-        FROM blank_purchases p
-        WHERE p.blank_id = b.id
-    ), 0)::bigint AS spent,
+    CASE
+        WHEN b.unit_cost IS NOT NULL THEN (b.units_received::bigint * b.unit_cost)
+        ELSE COALESCE((
+            SELECT SUM(p.quantity::bigint * p.unit_cost)
+            FROM blank_purchases p
+            WHERE p.blank_id = b.id
+        ), 0)
+    END::bigint AS spent,
     (SELECT COUNT(*) FROM product_variants pv WHERE pv.blank_id = b.id)::int AS variant_count,
     -- Pieces still counted as sold: paid orders, minus shortfalls and restocked refunds.
     COALESCE((
@@ -43,11 +47,14 @@ SELECT
     blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,
     blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,
     blanks.price, blanks.unit_cost,
-    COALESCE((
-        SELECT SUM(p.quantity::bigint * p.unit_cost)
-        FROM blank_purchases p
-        WHERE p.blank_id = blanks.id
-    ), 0)::bigint AS spent
+    CASE
+        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)
+        ELSE COALESCE((
+            SELECT SUM(p.quantity::bigint * p.unit_cost)
+            FROM blank_purchases p
+            WHERE p.blank_id = blanks.id
+        ), 0)
+    END::bigint AS spent
 FROM blanks WHERE blanks.id = $1;
 
 -- name: CreateBlank :one
@@ -60,7 +67,10 @@ VALUES (
 RETURNING
     id, name, stock, units_received AS received,
     created_at, updated_at, garment, options, price, unit_cost,
-    0::bigint AS spent;
+    CASE
+        WHEN unit_cost IS NOT NULL THEN (units_received::bigint * unit_cost)
+        ELSE 0
+    END::bigint AS spent;
 
 -- name: UpdateBlank :one
 -- The name, the counted stock (an absolute value; the variants on it take
@@ -83,11 +93,14 @@ RETURNING
     blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,
     blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,
     blanks.price, blanks.unit_cost,
-    COALESCE((
-        SELECT SUM(p.quantity::bigint * p.unit_cost)
-        FROM blank_purchases p
-        WHERE p.blank_id = blanks.id
-    ), 0)::bigint AS spent;
+    CASE
+        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)
+        ELSE COALESCE((
+            SELECT SUM(p.quantity::bigint * p.unit_cost)
+            FROM blank_purchases p
+            WHERE p.blank_id = blanks.id
+        ), 0)
+    END::bigint AS spent;
 
 -- name: AddBlankReceived :exec
 -- Stock added by an admin count on a variant. Call this before the count
@@ -137,11 +150,14 @@ RETURNING
     blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,
     blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,
     blanks.price, blanks.unit_cost,
-    COALESCE((
-        SELECT SUM(p.quantity::bigint * p.unit_cost)
-        FROM blank_purchases p
-        WHERE p.blank_id = blanks.id
-    ), 0)::bigint AS spent;
+    CASE
+        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)
+        ELSE COALESCE((
+            SELECT SUM(p.quantity::bigint * p.unit_cost)
+            FROM blank_purchases p
+            WHERE p.blank_id = blanks.id
+        ), 0)
+    END::bigint AS spent;
 
 -- name: ListGarmentBlanks :many
 -- A garment's blanks, in the order they were made.
@@ -149,11 +165,14 @@ SELECT
     blanks.id, blanks.name, blanks.stock, blanks.units_received AS received,
     blanks.created_at, blanks.updated_at, blanks.garment, blanks.options,
     blanks.price, blanks.unit_cost,
-    COALESCE((
-        SELECT SUM(p.quantity::bigint * p.unit_cost)
-        FROM blank_purchases p
-        WHERE p.blank_id = blanks.id
-    ), 0)::bigint AS spent
+    CASE
+        WHEN blanks.unit_cost IS NOT NULL THEN (blanks.units_received::bigint * blanks.unit_cost)
+        ELSE COALESCE((
+            SELECT SUM(p.quantity::bigint * p.unit_cost)
+            FROM blank_purchases p
+            WHERE p.blank_id = blanks.id
+        ), 0)
+    END::bigint AS spent
 FROM blanks
 WHERE lower(blanks.garment) = lower(@garment)
 ORDER BY created_at, lower(name);

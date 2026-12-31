@@ -32,7 +32,7 @@ export const BlankSchema = z
       .int()
       .nonnegative()
       .describe(
-        "Cents spent on this blank, summed from saved purchases. A later cost change does not rewrite it",
+        "Cents spent on this blank: pieces received times its purchased price when that price is set, otherwise the sum of saved purchases",
       ),
     created_at: Timestamp,
     updated_at: Timestamp,
@@ -190,7 +190,7 @@ export const GarmentBodySchema = z
       .max(200)
       .optional()
       .describe(
-        "Starting stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank that already exists keeps its own count.",
+        "Stock and purchased price for a colour and size. A combination left out uses stock and unit_cost. A blank already in this garment takes this count. A blank of that name that is not in the garment yet keeps its own count.",
       ),
   })
   .refine((b) => b.options.reduce((n, o) => n * o.values.length, 1) <= 200, {
@@ -251,7 +251,7 @@ export const GarmentBodySchema = z
   .meta({
     id: "GarmentBody",
     description:
-      'A garment and its options: one blank is made per combination, named "Garment, Black, M". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank of that name already joins the garment and keeps its stock. counts sets the starting stock and price of each combination.',
+      'A garment and its options: one blank is made per combination, named "Garment, Black, M". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank already in this garment takes the count sent for it. A blank of that name that is not in the garment yet joins it and keeps its stock. counts sets the stock and price of each combination.',
   });
 export type GarmentBody = z.infer<typeof GarmentBodySchema>;
 

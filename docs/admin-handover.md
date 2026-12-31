@@ -134,9 +134,9 @@ A category shows in the menu once it has a visible product, or a subcategory tha
 
 **Catalog → Blanks** is the plain stock. The page explains the three steps the first time you open it.
 
-The top of the page shows **Total pieces** (every piece ever added), **Remaining pieces**, **Out of stock (< 4)** (colour and size items with fewer than 4 left), **Total blank spend**, and **Remaining stock value**. Spend is the sum of saved purchases. Changing the purchased price later does not rewrite spend already recorded. Remaining stock value is remaining pieces times the current purchased price.
+The top of the page shows **Total pieces** (every piece ever added), **Remaining pieces**, **Out of stock (< 4)** (colour and size items with fewer than 4 left), **Total blank spend**, and **Remaining stock value**. Spend is pieces purchased times each item's purchased price, when that price is set. **Purchased** is what one piece cost to buy. Remaining stock value is remaining pieces times the purchased price.
 
-**Catalog → Blank stock** is the inventory view. It shows pieces in stock, pieces sold, pieces received, items under 4, shelf value, and spend. Each garment lists every colour and size with those counts. Sold counts paid orders, after refunds that put stock back.
+**Catalog → Blank stock** is the inventory view. It shows pieces in stock, pieces sold, pieces received, items under 4, shelf value, and spend. Each garment lists every colour and size with those counts, including the purchased price. Sold counts paid orders, after refunds that put stock back.
 
 ### Add a garment
 
@@ -149,7 +149,7 @@ Use this when the piece comes in several colours or sizes.
 5. Enter the count for each colour and size. Black can be 5, White 3, and Green 10. **Use count for all** fills every box with the same number first, then you can change the ones that differ. An empty box is 0.
 6. Save. The admin creates one blank for each colour and size, with the count you entered.
 
-To add a colour or size later, open the garment and choose **Edit**. Existing blanks keep their stock. Set the purchased price and count for each new colour and size before you save. You can also change an existing item's purchased price there.
+To add a colour or size later, or to change counts and purchased prices, open the garment and choose **Edit**. Set **How many** and the purchased price for each colour and size, including the ones already there, then save. A higher count is a new purchase. Spend uses each item's purchased price.
 
 ### Update counts
 

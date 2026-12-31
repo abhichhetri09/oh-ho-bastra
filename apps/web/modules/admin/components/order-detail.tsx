@@ -29,6 +29,14 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   adminCancelOrder,
   adminDeliverOrder,
   adminRefundOrder,
@@ -38,7 +46,6 @@ import {
 import { getApiError } from "@/lib/api/errors";
 import { formatDiscount, formatPrice } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { optionSummary } from "@/modules/cart/lib/cart-math";
 import {
   OrderProgress,
   OrderTimeline,
@@ -74,8 +81,8 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 
 /**
  * One order as the shop sees it. The card at the top says where the order
- * is and offers its next step (ship it, mark it delivered…); below are the
- * items and what happened, and beside them the customer, the address and
+ * is and offers its next step (ship it, mark it delivered…); the items
+ * follow as a table, then what happened, the customer, the address and
  * the payment.
  */
 export function OrderDetailView({ number }: { number: number }) {
@@ -167,8 +174,9 @@ export function OrderDetailView({ number }: { number: number }) {
         <BackLink href="/admin/orders">Orders</BackLink>
         <Skeleton className="mb-6 h-14 w-64" />
         <Skeleton className="mb-6 h-48 rounded-panel" />
+        <Skeleton className="mb-6 h-80 rounded-panel" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <Skeleton className="h-80 rounded-panel" />
+          <Skeleton className="h-48 rounded-panel" />
           <Skeleton className="h-96 rounded-panel" />
         </div>
       </div>
@@ -272,9 +280,10 @@ export function OrderDetailView({ number }: { number: number }) {
         />
       </section>
 
+      <Items order={o} items={items} />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
-          <Items order={o} items={items} />
           {o.refunds.length > 0 && <RefundHistory order={o} />}
           <Panel title="Activity">
             <OrderTimeline order={o} />
@@ -723,6 +732,34 @@ function TrackingEditor({ order }: { order: AdminOrderDetail }) {
   );
 }
 
+function isSizeName(name: string) {
+  return /^(sizes?)$/i.test(name.trim());
+}
+
+function isColourOption(name: string, type: string) {
+  return type === "color" || /^(colou?rs?)$/i.test(name.trim());
+}
+
+function optionOf(
+  item: AdminOrderDetail["items"][number],
+  kind: "size" | "colour",
+) {
+  return item.options.find((o) =>
+    kind === "size" ? isSizeName(o.name) : isColourOption(o.name, o.type),
+  );
+}
+
+/** Option lists on this order besides colour and size, in first-seen order. */
+function extraOptionNames(items: AdminOrderDetail["items"]) {
+  const names: string[] = [];
+  for (const item of items)
+    for (const o of item.options) {
+      if (isSizeName(o.name) || isColourOption(o.name, o.type)) continue;
+      if (!names.includes(o.name)) names.push(o.name);
+    }
+  return names;
+}
+
 /** The lines of the order with its totals. */
 function Items({
   order: o,
@@ -731,65 +768,107 @@ function Items({
   order: AdminOrderDetail;
   items: number;
 }) {
+  const extras = extraOptionNames(o.items);
   return (
     <Panel title="Items" hint={String(items)} className="[&>div]:p-0">
-      <ul className="divide-y divide-border">
-        {o.items.map((item) => (
-          <li key={item.id} className="flex items-center gap-4 px-5 py-4">
-            <div className="relative aspect-[4/5] w-14 shrink-0 overflow-hidden rounded-media bg-surface">
-              {item.image && (
-                <Image
-                  src={item.image}
-                  alt=""
-                  fill
-                  sizes="56px"
-                  className="object-cover"
-                />
-              )}
-              {item.quantity > 1 && (
-                <span className="absolute top-0 right-0 flex h-5 min-w-5 items-center justify-center rounded-bl-[0.5rem] bg-foreground px-1 text-[0.625rem] font-medium text-background tabular-nums">
-                  {item.quantity}
-                </span>
-              )}
-            </div>
-            <div className="min-w-0 flex-1 text-[0.8125rem]">
-              {item.product_id ? (
-                <Link
-                  href={`/admin/products/${item.product_id}`}
-                  className="font-medium hover:underline"
-                >
-                  {item.product_name}
-                </Link>
-              ) : (
-                <span className="font-medium">
-                  {item.product_name}{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    (deleted)
-                  </span>
-                </span>
-              )}
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                {item.options.length > 0 && <span>{optionSummary(item)}</span>}
-                <span className="font-mono text-[0.625rem]">
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-muted/40 hover:bg-muted/40">
+            <TableHead className="pl-5">Name</TableHead>
+            <TableHead>Colour</TableHead>
+            <TableHead>Size</TableHead>
+            {extras.map((name) => (
+              <TableHead key={name}>{name}</TableHead>
+            ))}
+            <TableHead>SKU</TableHead>
+            <TableHead className="text-right">Qty</TableHead>
+            <TableHead className="text-right">Price</TableHead>
+            <TableHead className="pr-5 text-right">Total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {o.items.map((item) => {
+            const colour = optionOf(item, "colour");
+            const size = optionOf(item, "size");
+            return (
+              <TableRow key={item.id}>
+                <TableCell className="max-w-[16rem] pl-5 whitespace-normal">
+                  <div className="flex items-center gap-3">
+                    <div className="relative aspect-[4/5] w-10 shrink-0 overflow-hidden rounded-media bg-surface">
+                      {item.image && (
+                        <Image
+                          src={item.image}
+                          alt=""
+                          fill
+                          sizes="40px"
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      {item.product_id ? (
+                        <Link
+                          href={`/admin/products/${item.product_id}`}
+                          className="font-medium hover:underline"
+                        >
+                          {item.product_name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">
+                          {item.product_name}{" "}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            (deleted)
+                          </span>
+                        </span>
+                      )}
+                      {item.stock_shortfall > 0 && (
+                        <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[0.6875rem] text-destructive">
+                          <WarningIcon className="size-3" />
+                          {item.stock_shortfall} not in stock when paid
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {colour ? (
+                    <span className="inline-flex items-center gap-2">
+                      {colour.hex && (
+                        <span
+                          aria-hidden
+                          className="size-3.5 rounded-full ring-1 ring-foreground/20"
+                          style={{ backgroundColor: colour.hex }}
+                        />
+                      )}
+                      {colour.value}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell>{size?.value ?? "—"}</TableCell>
+                {extras.map((name) => (
+                  <TableCell key={name}>
+                    {item.options.find((o) => o.name === name)?.value ?? "—"}
+                  </TableCell>
+                ))}
+                <TableCell className="font-mono text-[0.625rem]">
                   {item.sku ?? "No SKU"}
-                </span>
-              </p>
-              {item.stock_shortfall > 0 && (
-                <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[0.6875rem] text-destructive">
-                  <WarningIcon className="size-3" />
-                  {item.stock_shortfall} not in stock when paid
-                </p>
-              )}
-            </div>
-            <div className="shrink-0 text-right text-[0.8125rem] tabular-nums">
-              <p className="font-medium">{formatPrice(item.line_total)}</p>
-              <p className="text-xs text-muted-foreground">
-                {item.quantity} × {formatPrice(item.unit_price)}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {item.quantity}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatPrice(item.unit_price)}
+                </TableCell>
+                <TableCell className="pr-5 text-right font-medium tabular-nums">
+                  {formatPrice(item.line_total)}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
       <dl className="space-y-2 rounded-b-panel bg-surface/60 px-5 py-4 text-[0.8125rem]">
         <div className="flex justify-between">
           <dt className="text-muted-foreground">Subtotal</dt>

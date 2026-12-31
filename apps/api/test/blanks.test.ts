@@ -317,7 +317,7 @@ describe("admin blanks API", () => {
     expect(await listed()).toMatchObject({ sold: 2, stock: 5 });
   });
 
-  it("keeps spend from purchase history when the cost changes", async () => {
+  it("uses the purchased price for spend whenever that price is set", async () => {
     const created = await http()
       .post("/api/v1/admin/blanks")
       .set("Cookie", admin)
@@ -346,7 +346,7 @@ describe("admin blanks API", () => {
     expect(dearer.status).toBe(200);
     expect(dearer.body.data).toMatchObject({
       unit_cost: 1200,
-      spent: 5000,
+      spent: 6000,
     });
 
     const restocked = await http()
@@ -362,8 +362,26 @@ describe("admin blanks API", () => {
       stock: 8,
       received: 8,
       unit_cost: 1200,
-      spent: 8600,
+      spent: 9600,
     });
+  });
+
+  it("falls back to saved purchases when no purchased price is set", async () => {
+    const created = await http()
+      .post("/api/v1/admin/blanks")
+      .set("Cookie", admin)
+      .send({
+        name: `NoPrice ${Math.random()}`.slice(0, 40),
+        stock: 5,
+        unit_cost: 1000,
+      });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    await db.query("UPDATE blanks SET unit_cost = NULL WHERE id = $1", [id]);
+    const listed = (
+      await http().get("/api/v1/admin/blanks").set("Cookie", admin)
+    ).body.data.find((b: { id: string }) => b.id === id);
+    expect(listed).toMatchObject({ unit_cost: null, spent: 5000 });
   });
 
   it("refuses a blank without options joining a garment with others", async () => {

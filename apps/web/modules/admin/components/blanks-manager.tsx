@@ -634,7 +634,7 @@ function GarmentCard({
             aria-label={`Edit ${group.garment}`}
             title={
               hasOptions
-                ? "Add colours and sizes, or change each item's purchased price"
+                ? "Add colours and sizes, or change each item's purchased price and count"
                 : "Change its name, purchased price or count"
             }
           >
@@ -667,10 +667,10 @@ function GarmentCard({
                   Used in products
                 </TableHead>
                 <TableHead className="text-right text-xs">
-                  Total purchased
+                  Total purchased(pcs)
                 </TableHead>
                 <TableHead className="text-right text-xs">
-                  Total spent
+                  Total spent(€)
                 </TableHead>
                 <TableHead className="text-right text-xs">Remaining</TableHead>
                 <TableHead className="text-right text-xs">
@@ -693,8 +693,8 @@ function GarmentCard({
           </Table>
           <p className="border-t border-border px-5 py-2.5 text-sm text-muted-foreground">
             Click a label, purchased price or count to change it. Press Enter to
-            save, or Esc to undo. A new purchased price applies to later
-            additions; spend already recorded stays.
+            save, or Esc to undo. Spend is the purchased price of each item
+            times the pieces purchased.
           </p>
         </div>
       )}
