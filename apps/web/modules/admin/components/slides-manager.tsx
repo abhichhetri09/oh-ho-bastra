@@ -127,8 +127,8 @@ export function SlidesManager() {
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {currentHero
-                ? "This is the first slide that is on. Move another slide above it to change the hero."
-                : "No slide is on, so the home page uses the default t-shirt photo."}
+                ? "This is the first slide that is on. Shoppers see its picture, title, and line of copy. Move another slide above it to change the hero."
+                : "No slide is on, so the home page uses the default t-shirt photo and headline."}
             </p>
           </div>
         </div>
@@ -152,8 +152,8 @@ export function SlidesManager() {
         <div className="rounded-panel border border-border px-6 py-16 text-center">
           <p className="font-serif text-2xl">No slides yet.</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Add a picture to replace the default t-shirt photo at the top of the
-            home page. Later slides show under it.
+            Add a picture, title, and line of copy to replace the default hero
+            at the top of the home page. Later slides show under it.
           </p>
         </div>
       ) : (
@@ -337,8 +337,8 @@ function SlideForm({
       <DialogHeader>
         <DialogTitle>{slide ? "Edit slide" : "New slide"}</DialogTitle>
         <DialogDescription>
-          A wide picture works best. The title is shown on the slide and used as
-          its description.
+          A wide picture works best. The title and line of copy show on the
+          slide. The title is also used as the picture description.
         </DialogDescription>
       </DialogHeader>
 

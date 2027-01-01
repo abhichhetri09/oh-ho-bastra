@@ -217,13 +217,13 @@ Switch a code off to stop it without deleting it. A code that has been used cann
 
 ### Home slides
 
-**Store → Home slides** holds the home page pictures. The first slide that is on is the hero picture. Later slides that are on show under it. With none on, the home page uses the default t-shirt photo. The home page holds up to 8.
+**Store → Home slides** holds the home page pictures. The first slide that is on is the hero: shoppers see its picture, title, and line of copy. Later slides that are on show under it. With none on, the home page uses the default t-shirt photo and headline. The home page holds up to 8.
 
 1. Choose **Add slide**.
 2. Add one wide picture.
 3. Enter the title and an optional line of copy.
 4. Leave **Show on the home page** on, then save.
-5. Use the arrows to change the order. The slide marked **Current hero** is the picture shoppers see at the top. Turn a slide off to keep it without showing it.
+5. Use the arrows to change the order. The slide marked **Current hero** is the picture, title, and line of copy shoppers see at the top. Turn a slide off to keep it without showing it.
 
 ### Settings
 

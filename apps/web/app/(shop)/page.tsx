@@ -28,7 +28,8 @@ const RAIL = 12;
 /**
  * The landing page, top to bottom: hero banner, later home slides, best
  * sellers, categories, new arrivals, the brand strip, the standard, and
- * the story. The first slide that is on is the hero picture.
+ * the story. The first slide that is on is the hero: picture, title, and
+ * line of copy.
  */
 export default async function LandingPage() {
   const [featured, newest, collections, slides] = await Promise.all([
@@ -52,7 +53,12 @@ export default async function LandingPage() {
   return (
     <div className="space-y-20 pb-20 sm:space-y-28 sm:pb-28">
       <JsonLd data={storeLd(siteUrl())} />
-      <Hero image={heroSlide?.image} alt={heroSlide?.title} />
+      <Hero
+        image={heroSlide?.image}
+        alt={heroSlide?.title}
+        title={heroSlide?.title}
+        body={heroSlide?.body}
+      />
 
       {laterSlides.length > 0 && <HomeSlider slides={laterSlides} />}
 
