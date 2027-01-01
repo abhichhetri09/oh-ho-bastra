@@ -314,12 +314,15 @@ describe("session cookies", () => {
       cookieDomain: ".example.com",
     };
     setSessionCookies(res, cfg, tokens, new Date(Date.now() + 3600 * SECOND));
-    expect(cookie.mock.calls.map((c) => c[0])).toEqual([
+    const live = cookie.mock.calls.filter(
+      (c) => c[2].domain === ".example.com",
+    );
+    expect(live.map((c) => c[0])).toEqual([
       "access_token",
       "refresh_token",
       "is_logged_in",
     ]);
-    for (const [name, , opts] of cookie.mock.calls) {
+    for (const [name, , opts] of live) {
       expect(opts).toMatchObject({
         secure: true,
         domain: ".example.com",
@@ -328,8 +331,29 @@ describe("session cookies", () => {
       });
       expect(opts.httpOnly).toBe(name !== "is_logged_in");
     }
-    expect(cookie.mock.calls[0]![2].maxAge).toBe(15 * 60 * SECOND);
-    expect(cookie.mock.calls[1]![2].maxAge).toBeLessThanOrEqual(3600 * SECOND);
+    expect(live[0]![2].maxAge).toBe(15 * 60 * SECOND);
+    expect(live[1]![2].maxAge).toBeLessThanOrEqual(3600 * SECOND);
+  });
+
+  it("expire leftover host-only cookies in production", () => {
+    const { res, cookie } = fakeRes();
+    const cfg = {
+      ...testConfig(),
+      production: true,
+      cookieDomain: ".example.com",
+    };
+    setSessionCookies(res, cfg, tokens, new Date(Date.now() + 3600 * SECOND));
+    const expired = cookie.mock.calls.filter((c) => c[2].maxAge === 0);
+    expect(expired).toHaveLength(6);
+    for (const [name, value, opts] of expired) {
+      expect(["access_token", "refresh_token", "is_logged_in"]).toContain(name);
+      expect(value).toBe("");
+      expect(opts).not.toHaveProperty("domain");
+      expect(opts.path).toBe("/");
+      expect(opts.httpOnly).toBe(name !== "is_logged_in");
+    }
+    expect(expired.some((c) => c[2].secure === false)).toBe(true);
+    expect(expired.some((c) => c[2].secure === true)).toBe(true);
   });
 
   it("leave out the domain outside production", () => {
@@ -347,6 +371,26 @@ describe("session cookies", () => {
   it("are deleted with Max-Age=0", () => {
     const { res, cookie } = fakeRes();
     clearSessionCookies(res, { ...testConfig(), production: false });
+    expect(cookie.mock.calls).toHaveLength(3);
+    for (const [, value, opts] of cookie.mock.calls) {
+      expect(value).toBe("");
+      expect(opts.maxAge).toBe(0);
+    }
+  });
+
+  it("also delete leftover host-only cookies in production", () => {
+    const { res, cookie } = fakeRes();
+    clearSessionCookies(res, {
+      ...testConfig(),
+      production: true,
+      cookieDomain: ".example.com",
+    });
+    const domainClears = cookie.mock.calls.filter(
+      (c) => c[2].domain === ".example.com",
+    );
+    const hostClears = cookie.mock.calls.filter((c) => !c[2].domain);
+    expect(domainClears).toHaveLength(3);
+    expect(hostClears).toHaveLength(6);
     for (const [, value, opts] of cookie.mock.calls) {
       expect(value).toBe("");
       expect(opts.maxAge).toBe(0);

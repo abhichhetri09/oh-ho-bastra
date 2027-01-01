@@ -78,14 +78,29 @@ export function nextExpiry(
 
 // --- cookies --------------------------------------------------------------
 
+const SESSION_COOKIE_FLAGS = [
+  [ACCESS_COOKIE, true],
+  [REFRESH_COOKIE, true],
+  [LOGGED_IN_COOKIE, false],
+] as const;
+
+/** Domain cookies in production, when COOKIE_DOMAIN is set. */
+function liveCookieDomain(cfg: Config): string | undefined {
+  return cfg.production && cfg.cookieDomain ? cfg.cookieDomain : undefined;
+}
+
 /** SameSite=Lax, path /; Secure and the cookie domain only in production. */
-function cookieOptions(cfg: Config, httpOnly: boolean): CookieOptions {
+function cookieOptions(
+  cfg: Config,
+  httpOnly: boolean,
+  extras: { domain?: string; secure?: boolean } = {},
+): CookieOptions {
   return {
     httpOnly,
-    secure: cfg.production,
+    secure: extras.secure ?? cfg.production,
     sameSite: "lax",
     path: "/",
-    ...(cfg.production && cfg.cookieDomain ? { domain: cfg.cookieDomain } : {}),
+    ...(extras.domain ? { domain: extras.domain } : {}),
   };
 }
 
@@ -103,10 +118,30 @@ function setCookie(
   httpOnly: boolean,
 ) {
   const age = Math.trunc(maxAgeSeconds);
-  const opts = cookieOptions(cfg, httpOnly);
+  const opts = cookieOptions(cfg, httpOnly, {
+    domain: liveCookieDomain(cfg),
+  });
   if (age > 0) opts.maxAge = age * 1000;
   else if (age < 0) opts.maxAge = 0;
   res.cookie(name, value, opts);
+}
+
+/**
+ * Drops host-only cookies left on the API host. A Domain= expiry does not
+ * clear them, and the browser may send them ahead of the live domain cookies.
+ * The 26 Dec leftovers were issued while NODE_ENV was not production, so they
+ * are host-only and not Secure.
+ */
+function expireLegacyHostCookies(res: Response, cfg: Config) {
+  if (!liveCookieDomain(cfg)) return;
+  for (const [name, httpOnly] of SESSION_COOKIE_FLAGS) {
+    for (const secure of [false, true]) {
+      res.cookie(name, "", {
+        ...cookieOptions(cfg, httpOnly, { secure }),
+        maxAge: 0,
+      });
+    }
+  }
 }
 
 export function setAccessCookie(
@@ -114,6 +149,7 @@ export function setAccessCookie(
   cfg: Config,
   accessToken: string,
 ) {
+  expireLegacyHostCookies(res, cfg);
   setCookie(
     res,
     cfg,
@@ -132,7 +168,15 @@ export function setSessionCookies(
   refreshExpiresAt: Date,
 ) {
   const refreshMaxAge = (refreshExpiresAt.getTime() - Date.now()) / 1000;
-  setAccessCookie(res, cfg, tokens.accessToken);
+  expireLegacyHostCookies(res, cfg);
+  setCookie(
+    res,
+    cfg,
+    ACCESS_COOKIE,
+    tokens.accessToken,
+    cfg.accessTokenTtl / 1000,
+    true,
+  );
   setCookie(res, cfg, REFRESH_COOKIE, tokens.refreshToken, refreshMaxAge, true);
   setCookie(res, cfg, LOGGED_IN_COOKIE, "true", refreshMaxAge, false);
 }
@@ -141,6 +185,7 @@ export function clearSessionCookies(res: Response, cfg: Config) {
   setCookie(res, cfg, ACCESS_COOKIE, "", -1, true);
   setCookie(res, cfg, REFRESH_COOKIE, "", -1, true);
   setCookie(res, cfg, LOGGED_IN_COOKIE, "", -1, false);
+  expireLegacyHostCookies(res, cfg);
 }
 
 // --- sessions -------------------------------------------------------------
