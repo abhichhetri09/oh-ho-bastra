@@ -1,9 +1,5 @@
 import Link from "next/link";
-import {
-  FacebookLogoIcon,
-  InstagramLogoIcon,
-  TiktokLogoIcon,
-} from "@phosphor-icons/react/ssr";
+import { InstagramLogoIcon, TiktokLogoIcon } from "@phosphor-icons/react/ssr";
 import { Reveal } from "@/components/motion/reveal";
 import { accountOf } from "@/lib/auth/redirect";
 import { getSessionUser } from "@/lib/auth/session";
@@ -28,7 +24,6 @@ const helpLinks = [
 
 const socialLinks = [
   { label: "Instagram", href: site.social.instagram, Icon: InstagramLogoIcon },
-  { label: "Facebook", href: site.social.facebook, Icon: FacebookLogoIcon },
   { label: "TikTok", href: site.social.tiktok, Icon: TiktokLogoIcon },
 ].filter((link) => link.href);
 
