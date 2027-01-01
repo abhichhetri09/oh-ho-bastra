@@ -10,6 +10,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { site } from "@/lib/site";
 import { storeBusiness } from "@/lib/theme-server";
 import { getCollections } from "@/modules/catalog/api";
+import { AcceptedPayments } from "./accepted-payments";
 
 const signedOutLinks = [
   { label: "Sign in", href: "/auth/login" },
@@ -117,7 +118,7 @@ export async function SiteFooter() {
       </div>
 
       <div className="border-t border-border">
-        <div className="container-page flex flex-wrap items-center justify-between gap-4 py-5 text-xs text-muted-foreground">
+        <div className="container-page flex flex-wrap items-center justify-between gap-4 py-5 pr-16 text-xs text-muted-foreground sm:pr-20">
           <span>
             © {new Date().getUTCFullYear()} {site.name}
             {business.business_name && business.business_name !== site.name
@@ -125,6 +126,7 @@ export async function SiteFooter() {
               : ""}
             {business.business_id ? ` · Y-tunnus ${business.business_id}` : ""}
           </span>
+          <AcceptedPayments />
         </div>
       </div>
     </footer>

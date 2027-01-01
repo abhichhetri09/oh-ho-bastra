@@ -57,7 +57,7 @@ export const site = {
     href: "/shop?featured=true",
   },
   newest: {
-    title: "The pieces everyone's talking about. Find your next favourite fit.",
+    title: "The pieces everyone's talking about. Find your next 'Bastra'.",
     subtitle: "Fresh from our imagination to your wardrobe.",
     href: "/shop",
   },
@@ -93,8 +93,8 @@ export const site = {
   },
   story: {
     eyebrow: "Our story",
-    title: ["Built different.", "Worn loud."],
-    body: "We started with one heavyweight tee and an opinion about how it should fit. Everything since is the same idea: good cotton, honest prints, and pieces made for people who'd rather stand out than blend in.",
+    title: ["Thread that connects,", "Comfort."],
+    body: "OHHO Bastra was built on a simple idea: clothing should have character. From heavyweight essentials to original artwork and custom prints, we create pieces that bring individuality to everyday wear. No unnecessary noise. No ordinary thinking. Just style that speaks for itself.",
     cta: { label: "Shop all", href: "/shop" },
     image: `${IMG}/black-mint-folded.jpg`,
   },
