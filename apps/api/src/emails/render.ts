@@ -1,3 +1,4 @@
+import { vatIncluded } from "@repo/types";
 import type { Order, OrderItem } from "../db/gen";
 import { queryEscape } from "./escape";
 import { EMAIL_KINDS, type EmailKind } from "./outbox";
@@ -232,10 +233,7 @@ export function render(
         ? "Free"
         : formatMoney(order.shipping, order.currency),
     total: formatMoney(order.total, order.currency),
-    vat: formatMoney(
-      Math.round(((order.total + order.credit) * 25) / 125),
-      order.currency,
-    ),
+    vat: formatMoney(vatIncluded(order.total + order.credit), order.currency),
     tracking:
       kind === "order_shipped" && order.tracking_number !== null
         ? order.tracking_number

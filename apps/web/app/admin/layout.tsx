@@ -23,6 +23,7 @@ export default function AdminLayout({
       <aside className="sticky top-0 hidden h-svh flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
         <Link
           href="/admin"
+          aria-label={site.name}
           className="flex flex-col gap-2.5 border-b border-sidebar-border px-5 pt-6 pb-5"
         >
           {/* One line with every headline face: the wide ones get a smaller size. */}
@@ -48,6 +49,7 @@ export default function AdminLayout({
             <AdminMobileNav />
             <Link
               href="/admin"
+              aria-label={site.name}
               className="truncate font-serif text-xl whitespace-nowrap sm:text-2xl lg:hidden"
             >
               <Brand />

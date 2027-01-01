@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import { MARK_PATH, MARK_VIEWBOX } from "@/components/brand/logo-mark";
+import { LOGO_ASPECT } from "@/components/brand/logo";
 import { site } from "@/lib/site";
 
 // The images link previews show (Open Graph / X cards), drawn by next/og.
@@ -75,23 +75,25 @@ async function photo(url: string): Promise<string | null> {
   }
 }
 
-/** The logo mark (components/brand/logo-mark.tsx), for next/og. */
-function Mark({ size, color }: { size: number; color: string }) {
-  return (
-    <svg width={size} height={size} viewBox={MARK_VIEWBOX}>
-      <path d={MARK_PATH} fill={color} />
-    </svg>
+let logoSrc: Promise<string> | undefined;
+function officialLogo(): Promise<string> {
+  logoSrc ??= readFile(join(process.cwd(), "public/brand/logo-ink.png")).then(
+    (png) => `data:image/png;base64,${png.toString("base64")}`,
   );
+  return logoSrc;
 }
 
-function Wordmark({ size }: { size: number }) {
+/** The official wordmark, sized from its height. */
+function Wordmark({ size, src }: { size: number; src: string }) {
+  const height = Math.round(size * 0.72);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: size * 0.3 }}>
-      <Mark size={size * 0.66} color={COLOR.ink} />
-      <span style={{ fontFamily: "Instrument Serif", fontSize: size }}>
-        {site.name}
-      </span>
-    </div>
+    // eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img>
+    <img
+      src={src}
+      alt=""
+      height={height}
+      width={Math.round(height * LOGO_ASPECT)}
+    />
   );
 }
 
@@ -101,6 +103,7 @@ function clip(text: string, max: number): string {
 
 /** The store's own card: the mark, the name and the tagline. */
 export async function brandImage(): Promise<ImageResponse> {
+  const logo = await officialLogo();
   return new ImageResponse(
     <div
       style={{
@@ -116,7 +119,7 @@ export async function brandImage(): Promise<ImageResponse> {
         gap: 28,
       }}
     >
-      <Wordmark size={150} />
+      <Wordmark size={150} src={logo} />
       <span style={{ fontSize: 32, color: COLOR.muted }}>{site.tagline}</span>
     </div>,
     { ...SHARE_SIZE, fonts: await loadFonts() },
@@ -142,6 +145,7 @@ export type ShareCard = {
 export async function shareImage(card: ShareCard): Promise<ImageResponse> {
   const src = card.image ? await photo(card.image) : null;
   if (!src) return brandImage();
+  const logo = await officialLogo();
 
   const title = clip(card.title, 60);
   return new ImageResponse(
@@ -173,7 +177,7 @@ export async function shareImage(card: ShareCard): Promise<ImageResponse> {
           borderLeft: `1px solid ${COLOR.line}`,
         }}
       >
-        <Wordmark size={40} />
+        <Wordmark size={40} src={logo} />
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {card.eyebrow && (
             <span

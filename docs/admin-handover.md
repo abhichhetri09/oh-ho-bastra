@@ -1,6 +1,6 @@
 # Admin handover
 
-This is the day-to-day guide for running the Oh Ho Bastra shop. It is written for the people who add products, pack orders, and look after the store. Prices are in euros and already include 25% VAT. Shoppers see that on the product, in the bag, at checkout, and on the order.
+This is the day-to-day guide for running the Oh Ho Bastra shop. It is written for the people who add products, pack orders, and look after the store. Prices are in euros and already include 25.5% VAT. Shoppers see that on the product, in the bag, at checkout, and on the order.
 
 ## Sign in
 
@@ -230,9 +230,9 @@ Switch a code off to stop it without deleting it. A code that has been used cann
 **Store → Settings** opens these pages:
 
 - **Store details** — the seller, Y-tunnus, and contact details shown in the footer, contact page, and legal pages.
-- **Appearance** — theme, headline font, and corners. Choosing a theme previews it. Save to show it to shoppers.
+- **Appearance** — theme, headline font, corners, and the header logo. Choosing a theme previews it. Save to show it to shoppers. The header uses the official wordmark until you upload a logo.
 - **Announcement bar** — short messages across the top of the shop. Turn the bar off to hide the messages without deleting them.
-- **Delivery** — one delivery price, and the order total from which delivery is free. The threshold uses the bag total after a discount code. You can also choose never to offer free delivery.
+- **Delivery** — one delivery price, and the order total from which delivery is free. The threshold uses the bag total after a discount code. You can also choose never to offer free delivery. The return window is how many days after delivery a plain tee can come back; the returns page, product pages, the top banner and Google’s product data follow it. Below the price, edit the Shipping & returns note and the returns and checkout lines on product pages. The first shipping sentence and perk follow the delivery price. A day count in that copy follows the return window.
 - **Referrals** — the friend’s first-order discount, and the credit the referrer earns. A referral keeps the rule it was made under.
 - **Admins** — every registered account. Make a shopper an admin, or remove an admin. You cannot remove yourself, and the last admin cannot be removed.
 

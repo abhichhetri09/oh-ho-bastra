@@ -48,9 +48,9 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     id: "delivery",
     href: "/admin/settings/delivery",
     label: "Delivery",
-    hint: "Price and free threshold",
+    hint: "Price, returns and product copy",
     description:
-      "One price for every order, free from a total you choose. The threshold counts the bag after any discount code.",
+      "One price for every order, free from a total you choose, how many days a return can take, and the shipping and returns text on product pages. The threshold counts the bag after any discount code.",
   },
   {
     id: "referrals",

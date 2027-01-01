@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
 import { site } from "@/lib/site";
+import { storeReturnDays } from "@/lib/theme-server";
 import { PolicyNote, PolicyPage } from "@/modules/legal/components/legal-page";
 
-export const metadata: Metadata = {
-  title: "Returns & exchanges",
-  description: `${site.name}'s returns and exchange policy: 30-day returns, size and colour exchanges, return shipping and refunds.`,
-  alternates: { canonical: "/returns" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const days = await storeReturnDays();
+  return {
+    title: "Returns & exchanges",
+    description: `${site.name}'s returns and exchange policy: ${days}-day returns, size and colour exchanges, return shipping and refunds.`,
+    alternates: { canonical: "/returns" },
+  };
+}
 
-export default function ReturnsPage() {
+export default async function ReturnsPage() {
+  const days = await storeReturnDays();
+  const window = `${days} ${days === 1 ? "day" : "days"}`;
   return (
     <PolicyPage
       current="/returns"
       title="Returns & exchanges"
-      intro="Not quite right? You can return or exchange items within 30 days of delivery. Here's how it works."
+      intro={`Not quite right? You can return or exchange items within ${window} of delivery. Here's how it works.`}
       highlights={[
-        { value: "30 days", label: "To return from delivery" },
+        { value: window, label: "To return from delivery" },
         { value: "Size & colour", label: "Exchanges, while in stock" },
         { value: "5–10 days", label: "For your refund to arrive" },
       ]}
@@ -26,8 +32,8 @@ export default function ReturnsPage() {
           body: (
             <>
               <p>
-                We accept returns within <strong>30 days</strong> of the
-                delivery date. To be accepted, items must be:
+                We accept returns within <strong>{window}</strong> after you
+                receive your order. To be accepted, items must be:
               </p>
               <ul>
                 <li>Unused and unwashed</li>

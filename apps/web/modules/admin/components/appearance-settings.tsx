@@ -29,7 +29,7 @@ import {
   type ThemeId,
 } from "@/lib/themes";
 import { cn } from "@/lib/utils";
-import { revalidateStoreSettings } from "../actions";
+import { revalidateStoreAppearance } from "../actions";
 
 // The font and corner pickers' value for "the theme's own". As an attribute
 // (data-font="theme") it matches no [data-font] block, and keeps the page's
@@ -97,7 +97,7 @@ export function AppearanceSettings({
       restore.current = appearance;
       setSaved(appearance);
       toast.success(`${appearanceName(appearance)} is now the store's look`);
-      await revalidateStoreSettings().catch(() => undefined);
+      await revalidateStoreAppearance().catch(() => undefined);
       router.refresh();
     },
     onError: (error) => {

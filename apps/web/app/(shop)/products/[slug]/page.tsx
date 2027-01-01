@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fillReturnDays } from "@repo/types";
 import { ReviewsSection } from "@/modules/reviews/components/reviews-section";
 import { notFound } from "next/navigation";
 import { Reveal } from "@/components/motion/reveal";
@@ -12,7 +13,12 @@ import {
 import { metaDescription } from "@/lib/seo/text";
 import { site } from "@/lib/site";
 import { siteUrl } from "@/lib/site-url";
-import { storeShipping, storeSizeGuide } from "@/lib/theme-server";
+import {
+  storeProductCopy,
+  storeReturnDays,
+  storeShipping,
+  storeSizeGuide,
+} from "@/lib/theme-server";
 import { getCategories, getProductPage } from "@/modules/catalog/api";
 import { Breadcrumbs } from "@/modules/catalog/components/breadcrumbs";
 import { ProductRail } from "@/modules/catalog/components/product-rail";
@@ -46,12 +52,15 @@ export default async function ProductPage({ params, searchParams }: Props) {
     params,
     searchParams,
   ]);
-  const [page, categories, shipping, sizeGuide] = await Promise.all([
-    getProductPage(slug),
-    getCategories(),
-    storeShipping(),
-    storeSizeGuide(),
-  ]);
+  const [page, categories, shipping, sizeGuide, copy, returnDays] =
+    await Promise.all([
+      getProductPage(slug),
+      getCategories(),
+      storeShipping(),
+      storeSizeGuide(),
+      storeProductCopy(),
+      storeReturnDays(),
+    ]);
   if (!page) notFound();
 
   const { product_detail: product, variants, related_products } = page;
@@ -69,7 +78,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
   const origin = siteUrl();
   const structured = [
-    productLd({ origin, product, variants, path, shipping }),
+    productLd({ origin, product, variants, path, shipping, returnDays }),
     breadcrumbLd(origin, [
       ...categoryCrumbs(path),
       { name: product.name, path: `/products/${product.slug}` },
@@ -86,11 +95,15 @@ export default async function ProductPage({ params, searchParams }: Props) {
           product={product}
           variants={variants}
           initialVariantId={initialVariantId}
-          categoryName={category?.name}
           breadcrumbs={
             path.length > 0 ? <Breadcrumbs path={path} /> : undefined
           }
           defaultSizeGuideUrl={sizeGuide}
+          copy={{
+            shipping_note: fillReturnDays(copy.shipping_note, returnDays),
+            returns_perk: fillReturnDays(copy.returns_perk, returnDays),
+            checkout_perk: fillReturnDays(copy.checkout_perk, returnDays),
+          }}
         />
       </div>
 

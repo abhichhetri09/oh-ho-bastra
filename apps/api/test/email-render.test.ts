@@ -111,7 +111,7 @@ describe("render", () => {
     };
     const r = render("order_confirmed", order, "Ada", testItems(), "");
     expect(r.text).toContain(
-      "Subtotal  €60.00\nDiscount (SUMMER10)  −€6.00\nShipping  €4.90\nTotal     €58.90\nIncludes 25% VAT  €11.78\n",
+      "Subtotal  €60.00\nDiscount (SUMMER10)  −€6.00\nShipping  €4.90\nTotal     €58.90\nIncludes 25.5% VAT  €11.97\n",
     );
     expect(r.html).toContain(
       `<tr><td style="padding:3px 0;color:#4a423a;">Discount (SUMMER10)</td><td align="right" style="padding:3px 0;">−€6.00</td></tr>`,
@@ -195,7 +195,7 @@ View your order: http://localhost:3000/account/orders/OHB-1042
 Subtotal  $1,234.50
 Shipping  $8.00
 Total     $1,242.50
-Includes 25% VAT  $248.50
+Includes 25.5% VAT  $252.46
 
 Shipping to:
 Ada Lovelace
@@ -209,7 +209,7 @@ http://localhost:3000
 `);
     // The HTML of the order email, including the VAT line under the total.
     expect(sha256(r.html)).toBe(
-      "6e9e3f9af09153e3e34e9b61cd9a8202d07130eb90b13bbba275ad91da0ebe6e",
+      "878ccc5a868aed9004af1eb795321b557b6f2fbc0b46426d178822fcecac12a2",
     );
 
     // Escaping in text, attributes and URLs (javascript: is filtered,
@@ -276,10 +276,10 @@ http://localhost:3000
       "https://shop.example/x?a=1&b='2'",
     );
     expect(sha256(odd.html)).toBe(
-      "456ca97c5ec0f058934480c2e9a830bf0c2730b024a31e86bf203a8db59b2d06",
+      "287234366f27dabc78012297039bff0df5922263642df680dca7674b23eed996",
     );
     expect(sha256(odd.text)).toBe(
-      "f6273b351e141a50f76457d6289f4150fd6de5d71690a07a081e02241598aa7a",
+      "abb836891d53f651d78aef78ad0728ce4821c1eccc1c8f76b79d72ac2fce1484",
     );
     expect(odd.html).toContain(`src="#ZgotmplZ"`);
     expect(odd.html).toContain(

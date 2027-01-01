@@ -191,6 +191,9 @@ export function AnnouncementSettings({
             );
           })}
         </ol>
+        <p className="text-xs text-muted-foreground">
+          Write {"{days}"} in a message to show the return window from Delivery.
+        </p>
         <Button
           variant="outline"
           size="sm"

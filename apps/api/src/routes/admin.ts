@@ -10,7 +10,9 @@ import {
   OrderTrackingBodySchema,
   RefundOrderBodySchema,
   ShipOrderBodySchema,
+  ProductCopyBodySchema,
   ReferralBodySchema,
+  ReturnDaysBodySchema,
   ShippingBodySchema,
   StoreCornersSchema,
   StoreHeadingFontSchema,
@@ -75,6 +77,8 @@ import {
   updateAnnouncements,
   updateBusinessDetails,
   updateReferralRule,
+  updateProductCopy,
+  updateReturnDays,
   updateShippingRule,
   updateStoreLogo,
   updateStoreSizeGuide,
@@ -778,6 +782,46 @@ export function adminRoutes(api: Group, deps: Deps) {
             shipping_flat: body.flat,
             free_shipping_from: body.free_from ?? null,
             free_shipping_items: body.free_items ?? null,
+          }),
+        ),
+      ),
+    );
+  });
+
+  /**
+   * SetReturnDays replaces how many days after delivery a plain tee can
+   * be returned. Product copy and the banner that contain {days} show
+   * this number.
+   */
+  admin.put("/settings/return-days", async (req, res) => {
+    const body = parseBody(ReturnDaysBodySchema, req, res);
+    if (body === null) return;
+    ok(
+      res,
+      200,
+      "Return window updated",
+      storeSettings(must(await updateReturnDays(db, body.return_days))),
+    );
+  });
+
+  /**
+   * SetProductCopy replaces the shipping and returns text on product
+   * pages. The first shipping sentence and perk still follow the
+   * delivery price.
+   */
+  admin.put("/settings/product-copy", async (req, res) => {
+    const body = parseBody(ProductCopyBodySchema, req, res);
+    if (body === null) return;
+    ok(
+      res,
+      200,
+      "Product page copy updated",
+      storeSettings(
+        must(
+          await updateProductCopy(db, {
+            product_shipping_note: body.shipping_note,
+            product_returns_perk: body.returns_perk,
+            product_checkout_perk: body.checkout_perk,
           }),
         ),
       ),

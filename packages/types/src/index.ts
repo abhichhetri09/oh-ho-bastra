@@ -18,3 +18,4 @@ export * from "./referral/referral";
 export * from "./review/review";
 export * from "./admin/admin";
 export * from "./contact/contact";
+export * from "./money/vat";

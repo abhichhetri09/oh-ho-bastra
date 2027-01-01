@@ -932,7 +932,9 @@ describe("PUT /admin/settings", () => {
       "business_phone",
       "logo_url",
       "size_guide_url",
+      "return_days",
       "shipping",
+      "product_copy",
       "referrals",
       "updated_at",
     ]);
@@ -1164,6 +1166,12 @@ describe("PUT /admin/settings/announcements", () => {
         business_email: "",
         business_phone: "",
         shipping: { flat: 490, free_from: 6000, free_items: null },
+        product_copy: {
+          shipping_note:
+            "Orders ship in two to four working days. Plain tees can be returned within {days} days of delivery (return postage is yours); custom prints are made for you and can't be returned unless faulty.",
+          returns_perk: "Free {days}-day returns",
+          checkout_perk: "Secure checkout with Stripe",
+        },
         referrals: {
           enabled: false,
           friend_kind: "amount",
@@ -1178,6 +1186,7 @@ describe("PUT /admin/settings/announcements", () => {
         },
         logo_url: null,
         size_guide_url: null,
+        return_days: 30,
         updated_at: expect.any(String),
       },
     });
@@ -1452,6 +1461,114 @@ describe("PUT /admin/settings/size-guide", () => {
   it("is for admins only", async () => {
     const { cookie } = await signIn(db, cfg);
     expect((await put({ size_guide_url: url }, cookie)).status).toBe(403);
+  });
+});
+
+describe("PUT /admin/settings/return-days", () => {
+  beforeEach(async () => {
+    await db.query(
+      "INSERT INTO store_settings DEFAULT VALUES ON CONFLICT DO NOTHING",
+    );
+  });
+
+  const put = (body: unknown, cookie = admin) =>
+    http()
+      .put("/api/v1/admin/settings/return-days")
+      .set("Cookie", cookie)
+      .send(body as object);
+
+  it("saves the window, and the storefront sees it", async () => {
+    const res = await put({ return_days: 14 });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      message: "Return window updated",
+      data: { return_days: 14 },
+    });
+    const settings = await http().get("/api/v1/settings");
+    expect(settings.body.data.return_days).toBe(14);
+    await put({ return_days: 30 });
+  });
+
+  it("refuses a window outside 1 to 365 days", async () => {
+    for (const return_days of [0, 366, 14.5, "30"]) {
+      const res = await put({ return_days });
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].field).toBe("return_days");
+    }
+  });
+
+  it("is for admins only", async () => {
+    const { cookie } = await signIn(db, cfg);
+    expect((await put({ return_days: 14 }, cookie)).status).toBe(403);
+    expect(
+      (
+        await http().put("/api/v1/admin/settings/return-days").send({
+          return_days: 14,
+        })
+      ).status,
+    ).toBe(401);
+  });
+});
+
+describe("PUT /admin/settings/product-copy", () => {
+  beforeEach(async () => {
+    await db.query(
+      "INSERT INTO store_settings DEFAULT VALUES ON CONFLICT DO NOTHING",
+    );
+  });
+
+  const copy = {
+    shipping_note:
+      " Orders ship in five working days. Returns are accepted within 14 days. ",
+    returns_perk: " 14-day returns ",
+    checkout_perk: " Pay with card ",
+  };
+
+  const put = (body: unknown, cookie = admin) =>
+    http()
+      .put("/api/v1/admin/settings/product-copy")
+      .set("Cookie", cookie)
+      .send(body as object);
+
+  it("saves the copy, trimmed, and the storefront sees it", async () => {
+    const res = await put(copy);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      message: "Product page copy updated",
+      data: {
+        product_copy: {
+          shipping_note:
+            "Orders ship in five working days. Returns are accepted within 14 days.",
+          returns_perk: "14-day returns",
+          checkout_perk: "Pay with card",
+        },
+      },
+    });
+    const settings = await http().get("/api/v1/settings");
+    expect(settings.body.data.product_copy).toEqual({
+      shipping_note:
+        "Orders ship in five working days. Returns are accepted within 14 days.",
+      returns_perk: "14-day returns",
+      checkout_perk: "Pay with card",
+    });
+  });
+
+  it("refuses an empty line or one over the length limit", async () => {
+    const empty = await put({ ...copy, returns_perk: "  " });
+    expect(empty.status).toBe(400);
+    expect(empty.body.errors[0].field).toBe("returns_perk");
+    const long = await put({ ...copy, checkout_perk: "x".repeat(81) });
+    expect(long.status).toBe(400);
+    expect(long.body.errors[0].field).toBe("checkout_perk");
+  });
+
+  it("is for admins only", async () => {
+    const { cookie } = await signIn(db, cfg);
+    expect((await put(copy, cookie)).status).toBe(403);
+    expect(
+      (await http().put("/api/v1/admin/settings/product-copy").send(copy))
+        .status,
+    ).toBe(401);
   });
 });
 

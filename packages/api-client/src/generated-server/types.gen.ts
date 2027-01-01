@@ -1395,6 +1395,11 @@ export type StoreSettings = {
      */
     business_phone: string;
     shipping: ShippingRule;
+    /**
+     * Days after delivery a plain tee can be returned. Product copy and the banner fill {days} with this.
+     */
+    return_days: number;
+    product_copy: ProductCopy;
     referrals: ReferralRule;
     /**
      * The store's uploaded logo; null shows the built-in mark.
@@ -1425,6 +1430,24 @@ export type ShippingRule = {
      * Orders of this many items or more ship free too (either rule is enough); null: no item rule.
      */
     free_items: number | null;
+};
+
+/**
+ * The shipping and returns text shoppers see on a product page. The first shipping perk still comes from the delivery price.
+ */
+export type ProductCopy = {
+    /**
+     * The rest of Shipping & returns on a product page, after the delivery-price sentence.
+     */
+    shipping_note: string;
+    /**
+     * The returns line under Add to bag on a product page.
+     */
+    returns_perk: string;
+    /**
+     * The checkout line under Add to bag on a product page.
+     */
+    checkout_perk: string;
 };
 
 /**
@@ -2379,6 +2402,25 @@ export type ShippingBody = {
      * Items, 1 to 100; left out or null: no item rule.
      */
     free_items?: number | null;
+};
+
+/**
+ * Replaces how many days after delivery a plain tee can be returned. Product copy and the banner that contain {days} show this number.
+ */
+export type ReturnDaysBody = {
+    /**
+     * Days, 1 to 365.
+     */
+    return_days: number;
+};
+
+/**
+ * Replaces the shipping and returns text on product pages. The first shipping sentence and perk still come from the delivery price.
+ */
+export type ProductCopyBody = {
+    shipping_note: string;
+    returns_perk: string;
+    checkout_perk: string;
 };
 
 /**
@@ -6910,6 +6952,80 @@ export type AdminSetShippingResponses = {
 };
 
 export type AdminSetShippingResponse = AdminSetShippingResponses[keyof AdminSetShippingResponses];
+
+export type AdminSetReturnDaysData = {
+    body: ReturnDaysBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/return-days';
+};
+
+export type AdminSetReturnDaysErrors = {
+    /**
+     * A day count out of range, or not a whole number (VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminSetReturnDaysError = AdminSetReturnDaysErrors[keyof AdminSetReturnDaysErrors];
+
+export type AdminSetReturnDaysResponses = {
+    /**
+     * Return window updated
+     */
+    200: StoreSettingsResponse;
+};
+
+export type AdminSetReturnDaysResponse = AdminSetReturnDaysResponses[keyof AdminSetReturnDaysResponses];
+
+export type AdminSetProductCopyData = {
+    body: ProductCopyBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/product-copy';
+};
+
+export type AdminSetProductCopyErrors = {
+    /**
+     * An empty line, or one over the length limit (VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminSetProductCopyError = AdminSetProductCopyErrors[keyof AdminSetProductCopyErrors];
+
+export type AdminSetProductCopyResponses = {
+    /**
+     * Product page copy updated
+     */
+    200: StoreSettingsResponse;
+};
+
+export type AdminSetProductCopyResponse = AdminSetProductCopyResponses[keyof AdminSetProductCopyResponses];
 
 export type AdminSetReferralsData = {
     body: ReferralBody;

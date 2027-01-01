@@ -60,9 +60,9 @@ export default function TermsPage() {
                 depending on your device&apos;s display.
               </p>
               <p>
-                <strong>Custom products</strong> are printed with the artwork or
-                text you send us, and you confirm you have the right to use it.
-                We may decline a design that is unlawful, infringes someone
+                <strong>Custom products </strong> are printed with the artwork
+                or text you send us, and you confirm you have the right to use
+                it. We may decline a design that is unlawful, infringes someone
                 else&apos;s rights or is offensive; if we do, we refund you in
                 full.
               </p>

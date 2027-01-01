@@ -10,7 +10,7 @@ import {
   UploadSimpleIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { LogoMark } from "@/components/brand/logo-mark";
+import { BuiltInLogo } from "@/components/brand/brand";
 import { Button } from "@/components/ui/button";
 import { adminCreateUpload, adminSetStoreLogo } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
@@ -20,7 +20,7 @@ import { ACCEPTED_IMAGES, rejectImage, uploadImage } from "../lib/upload";
 
 /**
  * The logo in the store's header: upload an image (a wide PNG with a
- * transparent background works best) or go back to the built-in mark.
+ * transparent background works best) or go back to the official wordmark.
  * Saved at once; the storefront shows it on its next render.
  */
 export function LogoSettings({ initial }: { initial: string | null }) {
@@ -39,7 +39,7 @@ export function LogoSettings({ initial }: { initial: string | null }) {
     },
     onSuccess: async (saved) => {
       setLogo(saved);
-      toast.success(saved ? "Logo saved" : "Back to the built-in logo");
+      toast.success(saved ? "Logo saved" : "Back to the official logo");
       await revalidateStoreSettings().catch(() => undefined);
       router.refresh();
     },
@@ -110,10 +110,7 @@ export function LogoSettings({ initial }: { initial: string | null }) {
                   className="h-[1.1em] w-auto max-w-full object-contain"
                 />
               ) : (
-                <span className="whitespace-nowrap">
-                  <LogoMark className="mr-[0.28em] inline-block size-[0.66em] align-baseline" />
-                  {site.name}
-                </span>
+                <BuiltInLogo />
               )}
               {progress !== null && (
                 <span
@@ -162,7 +159,7 @@ export function LogoSettings({ initial }: { initial: string | null }) {
               onClick={() => save.mutate(null)}
             >
               <TrashIcon data-icon="inline-start" />
-              Use built-in logo
+              Use official logo
             </Button>
           )}
         </div>

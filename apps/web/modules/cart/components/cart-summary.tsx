@@ -6,7 +6,12 @@ import {
 } from "@phosphor-icons/react";
 import { AnimatePresence, m } from "motion/react";
 import type { Cart } from "@repo/types";
-import { formatDiscount, formatPrice, vatIncluded } from "@/lib/money";
+import {
+  formatDiscount,
+  formatPrice,
+  VAT_PERCENT,
+  vatIncluded,
+} from "@/lib/money";
 import { referralNotice } from "@/lib/referrals";
 import { freeShippingProgress } from "@/lib/shipping";
 import { EASE_OUT } from "@/lib/motion";
@@ -149,7 +154,7 @@ export function CartTotals({ cart }: { cart: Cart }) {
           </dd>
         </div>
         <p className="text-xs text-muted-foreground">
-          Includes 25% VAT ({formatPrice(vatIncluded(cart.total))})
+          Includes {VAT_PERCENT}% VAT ({formatPrice(vatIncluded(cart.total))})
         </p>
       </dl>
     </>

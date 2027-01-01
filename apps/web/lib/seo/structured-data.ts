@@ -1,4 +1,5 @@
 import {
+  DEFAULT_RETURN_DAYS,
   SHIPPING_COUNTRIES,
   type CategoryNode,
   type ProductDetail,
@@ -69,7 +70,7 @@ export function storeLd(origin: string) {
 
 // The store's real rules (its shipping rule from the settings, the
 // checkout's country list and site.shippingCopy): the admin's delivery
-// price, two to four working days, free returns within 30 days.
+// price, two to four working days, and the return window.
 function shippingDetails(price: number, shipping: ShippingRule) {
   return {
     "@type": "OfferShippingDetails",
@@ -100,14 +101,16 @@ function shippingDetails(price: number, shipping: ShippingRule) {
   };
 }
 
-const RETURN_POLICY = {
-  "@type": "MerchantReturnPolicy",
-  applicableCountry: SHIPPING_COUNTRIES,
-  returnPolicyCategory: `${SCHEMA}/MerchantReturnFiniteReturnWindow`,
-  merchantReturnDays: 30,
-  returnMethod: `${SCHEMA}/ReturnByMail`,
-  returnFees: `${SCHEMA}/FreeReturn`,
-};
+function returnPolicy(days: number) {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: SHIPPING_COUNTRIES,
+    returnPolicyCategory: `${SCHEMA}/MerchantReturnFiniteReturnWindow`,
+    merchantReturnDays: days,
+    returnMethod: `${SCHEMA}/ReturnByMail`,
+    returnFees: `${SCHEMA}/FreeReturn`,
+  };
+}
 
 function offerLd({
   url,
@@ -115,12 +118,14 @@ function offerLd({
   inStock,
   offerEndsAt,
   shipping,
+  returnDays,
 }: {
   url: string;
   price: number;
   inStock: boolean;
   offerEndsAt: string | null;
   shipping: ShippingRule;
+  returnDays: number;
 }) {
   return {
     "@type": "Offer",
@@ -132,7 +137,7 @@ function offerLd({
     // A sale price with an end date: say when it stops being valid.
     ...(offerEndsAt && { priceValidUntil: offerEndsAt.slice(0, 10) }),
     shippingDetails: shippingDetails(price, shipping),
-    hasMerchantReturnPolicy: RETURN_POLICY,
+    hasMerchantReturnPolicy: returnPolicy(returnDays),
   };
 }
 
@@ -155,6 +160,7 @@ function variantLd(
   variant: StorefrontVariant,
   productUrl: string,
   shipping: ShippingRule,
+  returnDays: number,
 ) {
   const label = variant.options.map((o) => o.value).join(" / ");
   const url = `${productUrl}?variant=${variant.id}`;
@@ -176,6 +182,7 @@ function variantLd(
       offerEndsAt:
         variant.offer_price !== null ? variant.offer_expires_at : null,
       shipping,
+      returnDays,
     }),
   };
 }
@@ -192,12 +199,14 @@ export function productLd({
   variants,
   path,
   shipping,
+  returnDays = DEFAULT_RETURN_DAYS,
 }: {
   origin: string;
   product: ProductDetail;
   variants: StorefrontVariant[];
   path: CategoryNode[];
   shipping: ShippingRule;
+  returnDays?: number;
 }) {
   const url = `${origin}/products/${product.slug}`;
   const common = {
@@ -231,7 +240,9 @@ export function productLd({
       ...(varies.length > 0 && {
         variesBy: varies.map((p) => `${SCHEMA}/${p}`),
       }),
-      hasVariant: variants.map((v) => variantLd(product, v, url, shipping)),
+      hasVariant: variants.map((v) =>
+        variantLd(product, v, url, shipping, returnDays),
+      ),
     };
   }
 
@@ -247,6 +258,7 @@ export function productLd({
       offerEndsAt:
         only && only.offer_price !== null ? only.offer_expires_at : null,
       shipping,
+      returnDays,
     }),
   };
 }

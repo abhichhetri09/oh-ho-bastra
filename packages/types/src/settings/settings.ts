@@ -52,6 +52,73 @@ export const SHIPPING_LIMITS = {
   free_items: 100,
 } as const;
 
+/** Limits of the product-page shipping and returns copy. */
+export const PRODUCT_COPY_LIMITS = {
+  shipping_note: 1000,
+  returns_perk: 80,
+  checkout_perk: 80,
+} as const;
+
+/**
+ * How long a return window can be. The store_settings CHECK matches.
+ * 30 is the window until an admin changes it.
+ */
+export const RETURN_DAYS_LIMITS = { min: 1, max: 365 } as const;
+export const DEFAULT_RETURN_DAYS = 30;
+
+/**
+ * Product-page copy until an admin edits it, matching store_settings
+ * defaults. The first sentence of Shipping & returns is still the
+ * delivery price. `{days}` is the return window.
+ */
+export const DEFAULT_PRODUCT_COPY = {
+  shipping_note:
+    "Orders ship in two to four working days. Plain tees can be returned within {days} days of delivery (return postage is yours); custom prints are made for you and can't be returned unless faulty.",
+  returns_perk: "Free {days}-day returns",
+  checkout_perk: "Secure checkout with Stripe",
+} as const;
+
+/**
+ * Puts the store's return window into shopper-facing copy. `{days}` is
+ * replaced, and a leftover day count such as "3-day" or "within 30 days"
+ * follows the setting too, so product pages stay in step with it.
+ */
+export function fillReturnDays(text: string, days: number): string {
+  const n = String(days);
+  return text
+    .replaceAll("{days}", n)
+    .replace(/\b\d+(?=-day\b)/gi, n)
+    .replace(/\bwithin \d+(?= days?\b)/gi, `within ${n}`);
+}
+
+/** Stores a return day count as `{days}`, so a later window change still fills it. */
+export function tokenizeReturnDays(text: string): string {
+  return text
+    .replace(/\b\d+(?=-day\b)/gi, "{days}")
+    .replace(/\bwithin \d+(?= days?\b)/gi, "within {days}");
+}
+
+export const ProductCopySchema = z
+  .object({
+    shipping_note: z
+      .string()
+      .describe(
+        "The rest of Shipping & returns on a product page, after the delivery-price sentence.",
+      ),
+    returns_perk: z
+      .string()
+      .describe("The returns line under Add to bag on a product page."),
+    checkout_perk: z
+      .string()
+      .describe("The checkout line under Add to bag on a product page."),
+  })
+  .meta({
+    id: "ProductCopy",
+    description:
+      "The shipping and returns text shoppers see on a product page. The first shipping perk still comes from the delivery price.",
+  });
+export type ProductCopy = z.infer<typeof ProductCopySchema>;
+
 export const ShippingRuleSchema = z
   .object({
     flat: Cents.describe(
@@ -188,6 +255,14 @@ export const StoreSettingsSchema = z
       .describe("Where customers can reach the seller."),
     business_phone: z.string().describe("The seller's phone number; optional."),
     shipping: ShippingRuleSchema,
+    return_days: z
+      .int()
+      .min(RETURN_DAYS_LIMITS.min)
+      .max(RETURN_DAYS_LIMITS.max)
+      .describe(
+        "Days after delivery a plain tee can be returned. Product copy and the banner fill {days} with this.",
+      ),
+    product_copy: ProductCopySchema,
     referrals: ReferralRuleSchema,
     logo_url: z
       .url()
@@ -337,6 +412,47 @@ export const ShippingBodySchema = z
       "Replaces what delivery costs: the flat price, and the subtotal (after any discount code) or item count from which orders ship free.",
   });
 export type ShippingBody = z.infer<typeof ShippingBodySchema>;
+
+const productCopyField = (
+  key: keyof typeof PRODUCT_COPY_LIMITS,
+  label: string,
+) =>
+  z
+    .string()
+    .trim()
+    .min(1, `Write the ${label}`)
+    .max(
+      PRODUCT_COPY_LIMITS[key],
+      `Keep the ${label} to ${PRODUCT_COPY_LIMITS[key]} characters`,
+    );
+
+export const ReturnDaysBodySchema = z
+  .object({
+    return_days: z
+      .int()
+      .min(RETURN_DAYS_LIMITS.min, "The return window needs at least 1 day")
+      .max(RETURN_DAYS_LIMITS.max, "Keep the return window to 365 days or less")
+      .describe("Days, 1 to 365."),
+  })
+  .meta({
+    id: "ReturnDaysBody",
+    description:
+      "Replaces how many days after delivery a plain tee can be returned. Product copy and the banner that contain {days} show this number.",
+  });
+export type ReturnDaysBody = z.infer<typeof ReturnDaysBodySchema>;
+
+export const ProductCopyBodySchema = z
+  .object({
+    shipping_note: productCopyField("shipping_note", "shipping note"),
+    returns_perk: productCopyField("returns_perk", "returns line"),
+    checkout_perk: productCopyField("checkout_perk", "checkout line"),
+  })
+  .meta({
+    id: "ProductCopyBody",
+    description:
+      "Replaces the shipping and returns text on product pages. The first shipping sentence and perk still come from the delivery price.",
+  });
+export type ProductCopyBody = z.infer<typeof ProductCopyBodySchema>;
 
 export const ReferralBodySchema = z
   .object({

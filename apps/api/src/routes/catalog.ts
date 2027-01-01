@@ -147,7 +147,7 @@ export function catalogRoutes(api: Group, deps: Deps) {
     await listing(req, res, slug);
   });
 
-  /** The store's public settings (its theme, font and corners, banner, business details and delivery price). */
+  /** The store's public settings (its theme, font and corners, banner, business details, delivery price and product-page copy). */
   api.get("/settings", async (req, res) => {
     let settings;
     try {

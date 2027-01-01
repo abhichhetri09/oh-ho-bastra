@@ -22,7 +22,7 @@ export const site = {
   // The footer's social links; one left "" is not shown.
   social: {
     instagram: "https://www.instagram.com/ohhobastra/",
-    facebook: "https://www.facebook.com/ohhobastra",
+
     tiktok: "https://www.tiktok.com/@ohhobastra",
   },
   tagline: "Tees, and the ones we print for you",
@@ -32,7 +32,7 @@ export const site = {
   // and its fallback while the API can't be reached.
   announcement: [
     "Free shipping on orders over €60",
-    "30-day returns on plain tees",
+    "{days}-day returns on plain tees",
     "Custom prints: send your art or a line of type",
   ],
   // The landing page, top to bottom (app/(shop)/page.tsx). The hero's last
@@ -98,8 +98,8 @@ export const site = {
     cta: { label: "Shop all", href: "/shop" },
     image: `${IMG}/black-mint-folded.jpg`,
   },
-  shippingCopy: (shipping: ShippingRule) =>
-    `${shippingSentence(shipping)} Orders ship in two to four working days. Plain tees can be returned within 30 days of delivery (return postage is yours); custom prints are made for you and can't be returned unless faulty.`,
+  shippingCopy: (shipping: ShippingRule, note: string) =>
+    `${shippingSentence(shipping)} ${note}`,
   authImage: `${IMG}/white-hanger.jpg`,
   authImageAlt: "A plain white tee on a wooden hanger",
 } as const;

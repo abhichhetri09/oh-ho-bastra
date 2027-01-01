@@ -2,7 +2,15 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getStoreSettings } from "@repo/api-client/server";
-import type { ReferralRule, ShippingRule, StoreSettings } from "@repo/types";
+import {
+  DEFAULT_PRODUCT_COPY,
+  DEFAULT_RETURN_DAYS,
+  fillReturnDays,
+  type ProductCopy,
+  type ReferralRule,
+  type ShippingRule,
+  type StoreSettings,
+} from "@repo/types";
 import { publicClient, SETTINGS_TAG } from "./api/public";
 import { DEFAULT_REFERRALS } from "./referrals";
 import { DEFAULT_SHIPPING } from "./shipping";
@@ -25,8 +33,8 @@ const SETTINGS_TIMEOUT_MS = 2000;
 
 /**
  * What an admin saved in Admin → Settings (the theme, font and corners, the
- * top banner's messages, the seller's details, the delivery price and the
- * default size chart),
+ * top banner's messages, the seller's details, the delivery price, the
+ * product-page copy, the return window and the default size chart),
  * through Next's data cache (expired on save). Null when the API can't
  * answer, so callers fall back and pages still render.
  */
@@ -62,10 +70,12 @@ export async function storeBanner(): Promise<{
   };
 }
 
-/** The messages the top banner shows now: none when it's switched off. */
+/** The messages the top banner shows now: none when it's switched off. `{days}` is the return window. */
 export async function storeAnnouncements(): Promise<string[]> {
-  const banner = await storeBanner();
-  return banner.enabled ? banner.announcements : [];
+  const [banner, days] = await Promise.all([storeBanner(), storeReturnDays()]);
+  return banner.enabled
+    ? banner.announcements.map((line) => fillReturnDays(line, days))
+    : [];
 }
 
 /** The theme this request renders with (see resolveTheme). */
@@ -139,6 +149,23 @@ export async function storeShipping(): Promise<ShippingRule> {
 }
 
 /**
+ * The product-page shipping and returns copy, as an admin set it in
+ * Admin → Settings → Delivery; the store's default while the API can't
+ * answer.
+ */
+export async function storeProductCopy(): Promise<ProductCopy> {
+  return (await storeSettings())?.product_copy ?? DEFAULT_PRODUCT_COPY;
+}
+
+/**
+ * How many days after delivery a plain tee can be returned, as an admin
+ * set it in Admin → Settings → Delivery; 30 while the API can't answer.
+ */
+export async function storeReturnDays(): Promise<number> {
+  return (await storeSettings())?.return_days ?? DEFAULT_RETURN_DAYS;
+}
+
+/**
  * The referral programme, as an admin set it in Admin → Settings →
  * Referrals; the store's default (off) while the API can't answer.
  */
@@ -146,7 +173,7 @@ export async function storeReferrals(): Promise<ReferralRule> {
   return (await storeSettings())?.referrals ?? DEFAULT_REFERRALS;
 }
 
-/** The admin's uploaded logo, or null for the built-in mark. */
+/** The admin's uploaded logo, or null for the official wordmark. */
 export async function storeLogo(): Promise<string | null> {
   return (await storeSettings())?.logo_url ?? null;
 }

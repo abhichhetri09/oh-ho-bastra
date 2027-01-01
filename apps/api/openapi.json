@@ -3949,6 +3949,15 @@
           "shipping": {
             "$ref": "#/components/schemas/ShippingRule"
           },
+          "return_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Days after delivery a plain tee can be returned. Product copy and the banner fill {days} with this."
+          },
+          "product_copy": {
+            "$ref": "#/components/schemas/ProductCopy"
+          },
           "referrals": {
             "$ref": "#/components/schemas/ReferralRule"
           },
@@ -3985,6 +3994,8 @@
           "business_email",
           "business_phone",
           "shipping",
+          "return_days",
+          "product_copy",
           "referrals",
           "logo_url",
           "size_guide_url",
@@ -4034,6 +4045,29 @@
           "free_items"
         ],
         "description": "What delivery costs. Checkout charges it as it is then, and each order keeps what it was charged."
+      },
+      "ProductCopy": {
+        "type": "object",
+        "properties": {
+          "shipping_note": {
+            "type": "string",
+            "description": "The rest of Shipping & returns on a product page, after the delivery-price sentence."
+          },
+          "returns_perk": {
+            "type": "string",
+            "description": "The returns line under Add to bag on a product page."
+          },
+          "checkout_perk": {
+            "type": "string",
+            "description": "The checkout line under Add to bag on a product page."
+          }
+        },
+        "required": [
+          "shipping_note",
+          "returns_perk",
+          "checkout_perk"
+        ],
+        "description": "The shipping and returns text shoppers see on a product page. The first shipping perk still comes from the delivery price."
       },
       "ReferralRule": {
         "type": "object",
@@ -6716,6 +6750,47 @@
           "flat"
         ],
         "description": "Replaces what delivery costs: the flat price, and the subtotal (after any discount code) or item count from which orders ship free."
+      },
+      "ReturnDaysBody": {
+        "type": "object",
+        "properties": {
+          "return_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Days, 1 to 365."
+          }
+        },
+        "required": [
+          "return_days"
+        ],
+        "description": "Replaces how many days after delivery a plain tee can be returned. Product copy and the banner that contain {days} show this number."
+      },
+      "ProductCopyBody": {
+        "type": "object",
+        "properties": {
+          "shipping_note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "returns_perk": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "checkout_perk": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "shipping_note",
+          "returns_perk",
+          "checkout_perk"
+        ],
+        "description": "Replaces the shipping and returns text on product pages. The first shipping sentence and perk still come from the delivery price."
       },
       "ReferralBody": {
         "type": "object",
@@ -13588,7 +13663,7 @@
           "Settings"
         ],
         "summary": "Store settings",
-        "description": "Store-wide settings the storefront needs: its theme (with the headline font and corners the store uses in place of the theme's), the top banner's messages, the seller's business details, what delivery costs, and the default size chart.",
+        "description": "Store-wide settings the storefront needs: its theme (with the headline font and corners the store uses in place of the theme's), the top banner's messages, the seller's business details, what delivery costs, how many days a return can take, the product-page shipping and returns copy, and the default size chart.",
         "responses": {
           "200": {
             "description": "Settings fetched",
@@ -16482,6 +16557,160 @@
           },
           "400": {
             "description": "A price or threshold out of range, or not whole cents (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_SERVER_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings/return-days": {
+      "put": {
+        "operationId": "adminSetReturnDays",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change the return window",
+        "description": "Replaces how many days after delivery a plain tee can be returned. Product copy and the banner that contain {days} show this number.",
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnDaysBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return window updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A day count out of range, or not a whole number (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_SERVER_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings/product-copy": {
+      "put": {
+        "operationId": "adminSetProductCopy",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change the product-page shipping and returns copy",
+        "description": "Replaces the Shipping & returns note and the returns and checkout lines on product pages. The first shipping sentence and perk still come from the delivery price.",
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCopyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Product page copy updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty line, or one over the length limit (VALIDATION_FAILED)",
             "content": {
               "application/json": {
                 "schema": {

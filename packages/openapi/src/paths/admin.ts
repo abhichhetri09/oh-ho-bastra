@@ -572,6 +572,46 @@ export function registerAdminPaths() {
 
   operation({
     method: "put",
+    path: "/api/v1/admin/settings/return-days",
+    operationId: "adminSetReturnDays",
+    tag: "Admin",
+    summary: "Change the return window",
+    description:
+      "Replaces how many days after delivery a plain tee can be returned. Product copy and the banner that contain {days} show this number.",
+    auth: "admin",
+    request: body(schemas.ReturnDaysBodySchema),
+    success: {
+      status: 200,
+      description: "Return window updated",
+      schema: schemas.StoreSettingsResponseSchema,
+    },
+    errors: {
+      400: "A day count out of range, or not a whole number (VALIDATION_FAILED)",
+    },
+  });
+
+  operation({
+    method: "put",
+    path: "/api/v1/admin/settings/product-copy",
+    operationId: "adminSetProductCopy",
+    tag: "Admin",
+    summary: "Change the product-page shipping and returns copy",
+    description:
+      "Replaces the Shipping & returns note and the returns and checkout lines on product pages. The first shipping sentence and perk still come from the delivery price.",
+    auth: "admin",
+    request: body(schemas.ProductCopyBodySchema),
+    success: {
+      status: 200,
+      description: "Product page copy updated",
+      schema: schemas.StoreSettingsResponseSchema,
+    },
+    errors: {
+      400: "An empty line, or one over the length limit (VALIDATION_FAILED)",
+    },
+  });
+
+  operation({
+    method: "put",
     path: "/api/v1/admin/settings/referrals",
     operationId: "adminSetReferrals",
     tag: "Admin",

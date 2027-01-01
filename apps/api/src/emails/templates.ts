@@ -1,3 +1,4 @@
+import { VAT_PERCENT } from "@repo/types";
 import { html as h, url as u } from "./escape";
 
 // The four email templates (internal/emails/templates/*.tmpl), written out
@@ -191,7 +192,7 @@ function totalsHtml(v: OrderView): string {
       : ""
   }
 <tr><td style="padding:10px 0 0;font-size:15px;color:#24201c;"><strong>Total</strong></td><td align="right" style="padding:10px 0 0;font-size:15px;"><strong>${h(v.total)}</strong></td></tr>
-<tr><td colspan="2" style="padding:6px 0 0;font-size:12px;color:#6b625a;">Includes 25% VAT (${h(v.vat)})</td></tr>
+<tr><td colspan="2" style="padding:6px 0 0;font-size:12px;color:#6b625a;">Includes ${VAT_PERCENT}% VAT (${h(v.vat)})</td></tr>
 </table>`;
 }
 
@@ -213,7 +214,7 @@ ${
     : `Subtotal  ${v.subtotal}
 ${v.discount ? `${v.discount.label}  ${v.discount.amount}\n` : ""}Shipping  ${v.shipping}
 ${v.credit ? `Store credit  ${v.credit}\n` : ""}Total     ${v.total}
-Includes 25% VAT  ${v.vat}
+Includes ${VAT_PERCENT}% VAT  ${v.vat}
 `
 }${v.address?.length ? `\nShipping to:\n${v.address.map((line) => line + "\n").join("")}` : ""}
 --

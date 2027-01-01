@@ -22,15 +22,25 @@ export async function revalidateCatalog(): Promise<void> {
 }
 
 /**
- * After an admin saves the store's theme or the top banner: expires the
- * cached settings, so every page renders them next, and clears this
- * browser's demo theme picker choice, which would otherwise keep
- * overriding the theme here. Admins
- * only, checked against the API like revalidateCatalog.
+ * After an admin saves store settings: expires the cached settings, so
+ * every page renders them next. Admins only, checked against the API like
+ * revalidateCatalog. Leaves this browser's demo theme picker choice alone;
+ * saving the look itself clears it (see revalidateStoreAppearance).
  */
 export async function revalidateStoreSettings(): Promise<void> {
   const user = await fetchCurrentUser().catch(() => null);
   if (user?.role !== "admin") return;
   updateTag(SETTINGS_TAG);
+}
+
+/**
+ * After an admin saves the store's theme, font or corners: expires the
+ * cached settings and clears this browser's demo theme picker choice,
+ * which would otherwise keep overriding the look just saved.
+ */
+export async function revalidateStoreAppearance(): Promise<void> {
+  await revalidateStoreSettings();
+  const user = await fetchCurrentUser().catch(() => null);
+  if (user?.role !== "admin") return;
   (await cookies()).delete(THEME_COOKIE);
 }

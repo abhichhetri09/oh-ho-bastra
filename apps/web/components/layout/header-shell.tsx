@@ -17,6 +17,7 @@ import {
 } from "@/modules/wishlist/components/wishlist-drawer";
 import { UserMenu } from "./user-menu";
 import { Brand } from "@/components/brand/brand";
+import { site } from "@/lib/site";
 
 /**
  * The sticky header. It sits flush on the page at the top and gains a
@@ -54,6 +55,7 @@ export function HeaderShell({ categories }: { categories: NavCategory[] }) {
 
         <Link
           href="/"
+          aria-label={site.name}
           // One line on phones too, where the wide headline faces would wrap
           // (data-headline, see appearanceAttributes).
           className="font-serif text-[1.5rem] leading-none sm:text-[1.65rem] tracking-[-0.02em] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/40 max-sm:in-data-[headline=wide]:text-[1.4rem]"

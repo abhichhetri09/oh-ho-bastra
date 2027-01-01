@@ -113,6 +113,16 @@ describe("productLd", () => {
     expect(ld.offers?.price).toBe("89.00");
     expect(ld.offers?.availability).toBe("https://schema.org/InStock");
     expect(ld.offers?.hasMerchantReturnPolicy.merchantReturnDays).toBe(30);
+
+    const shorter = productLd({
+      origin: ORIGIN,
+      product,
+      variants: [variant("v1")],
+      path,
+      shipping: DEFAULT_SHIPPING,
+      returnDays: 14,
+    }) as Ld;
+    expect(shorter.offers?.hasMerchantReturnPolicy.merchantReturnDays).toBe(14);
     expect(ld.aggregateRating).toBeUndefined();
   });
 

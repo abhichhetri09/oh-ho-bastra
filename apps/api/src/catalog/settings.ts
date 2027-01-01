@@ -4,13 +4,16 @@ import { shippingRuleOf } from "../checkout/shipping";
 
 /**
  * The store_settings row as GET /settings and the admin's saves send it
- * (StoreSettings): as it is, with the delivery price and the referral
- * programme as one object each.
+ * (StoreSettings): as it is, with the delivery price, the product-page
+ * copy, the return window and the referral programme as one object each.
  */
 export function storeSettings({
   shipping_flat,
   free_shipping_from,
   free_shipping_items,
+  product_shipping_note,
+  product_returns_perk,
+  product_checkout_perk,
   referrals_enabled,
   referral_friend_kind,
   referral_friend_value,
@@ -31,6 +34,11 @@ export function storeSettings({
       free_shipping_from,
       free_shipping_items,
     }),
+    product_copy: {
+      shipping_note: product_shipping_note,
+      returns_perk: product_returns_perk,
+      checkout_perk: product_checkout_perk,
+    },
     referrals: referralRuleOf({
       referrals_enabled,
       referral_friend_kind,

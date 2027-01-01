@@ -8,7 +8,12 @@ import {
   PackageIcon,
   ShieldCheckIcon,
 } from "@phosphor-icons/react";
-import type { ProductDetail, StorefrontVariant } from "@repo/types";
+import {
+  DEFAULT_PRODUCT_COPY,
+  type ProductCopy,
+  type ProductDetail,
+  type StorefrontVariant,
+} from "@repo/types";
 import {
   Accordion,
   AccordionContent,
@@ -16,6 +21,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { EASE_OUT } from "@/lib/motion";
+import { VAT_PERCENT } from "@/lib/money";
 import { shippingPerk } from "@/lib/shipping";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -55,16 +61,16 @@ export function ProductView({
   product,
   variants: initialVariants,
   initialVariantId,
-  categoryName,
   breadcrumbs,
   defaultSizeGuideUrl = null,
+  copy = DEFAULT_PRODUCT_COPY,
 }: {
   product: ProductDetail;
   variants: StorefrontVariant[];
   initialVariantId: string;
-  categoryName?: string;
   breadcrumbs?: React.ReactNode;
   defaultSizeGuideUrl?: string | null;
+  copy?: ProductCopy;
 }) {
   const [variantId, setVariantId] = useState(initialVariantId);
   // The server's copy can be a minute old (and isn't refreshed when an order
@@ -129,9 +135,6 @@ export function ProductView({
         <div className="space-y-5">
           {breadcrumbs}
           <div className="space-y-4">
-            {categoryName && (
-              <p className="eyebrow animate-rise">{categoryName}</p>
-            )}
             <h1
               className="display animate-rise text-5xl sm:text-6xl"
               style={{ "--i": 1 } as React.CSSProperties}
@@ -157,7 +160,9 @@ export function ProductView({
                 </m.div>
               </AnimatePresence>
             </div>
-            <p className="text-xs text-muted-foreground">Includes 25% VAT</p>
+            <p className="text-xs text-muted-foreground">
+              Includes {VAT_PERCENT}% VAT
+            </p>
             {product.rating_count > 0 && (
               <a
                 href="#reviews"
@@ -251,7 +256,7 @@ export function ProductView({
             </AccordionTrigger>
             <AccordionContent>
               <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-                {site.shippingCopy(shipping)}
+                {site.shippingCopy(shipping, copy.shipping_note)}
               </p>
             </AccordionContent>
           </AccordionItem>
@@ -269,14 +274,14 @@ export function ProductView({
               className="size-5 shrink-0 text-muted-foreground"
               weight="light"
             />
-            Free 30-day returns
+            {copy.returns_perk}
           </li>
           <li className="flex items-center gap-3 sm:col-span-2">
             <ShieldCheckIcon
               className="size-5 shrink-0 text-muted-foreground"
               weight="light"
             />
-            Secure checkout with Stripe
+            {copy.checkout_perk}
           </li>
         </ul>
       </div>

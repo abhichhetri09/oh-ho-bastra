@@ -849,7 +849,7 @@ describe("GET /settings", () => {
         corners: null,
         announcements: [
           "Free shipping on orders over €60",
-          "30-day returns on plain tees",
+          "{days}-day returns on plain tees",
           "Custom prints: send your art or a line of type",
         ],
         announcements_enabled: true,
@@ -860,6 +860,13 @@ describe("GET /settings", () => {
         business_phone: "",
         // the rule the code hard-coded before it was editable
         shipping: { flat: 490, free_from: 6000, free_items: null },
+        return_days: 30,
+        product_copy: {
+          shipping_note:
+            "Orders ship in two to four working days. Plain tees can be returned within {days} days of delivery (return postage is yours); custom prints are made for you and can't be returned unless faulty.",
+          returns_perk: "Free {days}-day returns",
+          checkout_perk: "Secure checkout with Stripe",
+        },
         referrals: {
           enabled: false,
           friend_kind: "amount",
@@ -891,6 +898,7 @@ describe("GET /settings", () => {
     });
     expect(res.body.data).not.toHaveProperty("shipping_flat");
     expect(res.body.data).not.toHaveProperty("free_shipping_from");
+    expect(res.body.data).not.toHaveProperty("product_shipping_note");
   });
 
   it("sends the font and corners the store uses in place of the theme's", async () => {

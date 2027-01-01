@@ -276,6 +276,10 @@ export interface StoreSetting {
   credit_max_percent: number;
   credit_expiry_months: number | null;
   size_guide_url: string | null;
+  product_shipping_note: string;
+  product_returns_perk: string;
+  product_checkout_perk: string;
+  return_days: number;
 }
 
 export interface EmailOutbox {

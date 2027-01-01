@@ -40,8 +40,8 @@ describe("money", () => {
     expect(formatPrice(5)).toBe("€0.05");
   });
   test("VAT already inside a price", () => {
-    expect(vatIncluded(2500)).toBe(500);
-    expect(vatIncluded(5890)).toBe(1178);
+    expect(vatIncluded(2500)).toBe(508);
+    expect(vatIncluded(5890)).toBe(1197);
     expect(vatIncluded(0)).toBe(0);
   });
   test("parses amounts to cents", () => {

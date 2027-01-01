@@ -2,6 +2,7 @@
 SELECT theme, heading_font, corners, announcements, announcements_enabled,
        business_name, business_id, business_address, business_email, business_phone,
        shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+       return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
        referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
        referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
        credit_max_percent, credit_expiry_months, updated_at
@@ -17,6 +18,7 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -30,6 +32,7 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -46,6 +49,7 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -60,6 +64,7 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -72,6 +77,7 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -84,6 +90,35 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
+          referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
+          referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
+          credit_max_percent, credit_expiry_months, updated_at;
+
+-- name: UpdateReturnDays :one
+UPDATE store_settings
+SET return_days = sqlc.arg(return_days),
+    updated_at = now()
+WHERE id
+RETURNING theme, heading_font, corners, announcements, announcements_enabled,
+          business_name, business_id, business_address, business_email, business_phone,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
+          referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
+          referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
+          credit_max_percent, credit_expiry_months, updated_at;
+
+-- name: UpdateProductCopy :one
+UPDATE store_settings
+SET product_shipping_note = sqlc.arg(product_shipping_note),
+    product_returns_perk = sqlc.arg(product_returns_perk),
+    product_checkout_perk = sqlc.arg(product_checkout_perk),
+    updated_at = now()
+WHERE id
+RETURNING theme, heading_font, corners, announcements, announcements_enabled,
+          business_name, business_id, business_address, business_email, business_phone,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -105,6 +140,7 @@ WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
           shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          return_days, product_shipping_note, product_returns_perk, product_checkout_perk,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
