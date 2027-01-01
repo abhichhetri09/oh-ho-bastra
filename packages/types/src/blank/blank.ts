@@ -259,9 +259,40 @@ export const GarmentSchema = z
   .object({
     garment: z.string(),
     blank_count: z.int().nonnegative(),
+    size_guide_url: z
+      .url()
+      .nullable()
+      .describe("This garment's size chart; null uses the store default."),
   })
   .meta({ id: "Garment" });
 export type Garment = z.infer<typeof GarmentSchema>;
+
+export const GarmentSizeGuideBodySchema = z
+  .object({
+    garment: z.string().trim().min(1).max(60),
+    size_guide_url: z
+      .url({ protocol: /^https$/, error: "Upload the size guide again" })
+      .max(500, "Upload the size guide again")
+      .nullish()
+      .describe(
+        "An uploaded image's https URL; null or left out uses the store default.",
+      ),
+  })
+  .meta({
+    id: "GarmentSizeGuideBody",
+    description: "Replaces one garment's size chart.",
+  });
+export type GarmentSizeGuideBody = z.infer<typeof GarmentSizeGuideBodySchema>;
+
+export const GarmentSizeGuideResponseSchema = successResponse(
+  z.object({
+    garment: z.string(),
+    size_guide_url: z.url().nullable(),
+  }),
+).meta({ id: "GarmentSizeGuideResponse" });
+export type GarmentSizeGuideResponse = z.infer<
+  typeof GarmentSizeGuideResponseSchema
+>;
 
 export const GarmentListResponseSchema = successResponse(
   z.array(GarmentSchema).describe("By name"),

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckIcon } from "@phosphor-icons/react";
 import { combinations, GarmentBodySchema, type GarmentBody } from "@repo/types";
+import sizeChart from "@/assets/size-chart/size-chart.jpg";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,13 +15,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { adminSaveGarment } from "@/lib/api/client";
+import { adminSaveGarment, adminSetGarmentSizeGuide } from "@/lib/api/client";
 import { getApiError } from "@/lib/api/errors";
 import { fromCents, toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
 import { useAdminAttributes } from "../queries";
+import { SizeGuideUpload } from "./size-guide-upload";
 
 /** An existing garment to edit: its name, picked values and each item. */
 export type GarmentDraft = {
@@ -42,11 +44,15 @@ export function GarmentDialog({
   open,
   onClose,
   editing,
+  storeSizeGuide = null,
+  sizeGuideUrl = null,
 }: {
   open: boolean;
   onClose: () => void;
   /** An existing garment, to add colours and sizes and set each item's count and price. */
   editing?: GarmentDraft | null;
+  storeSizeGuide?: string | null;
+  sizeGuideUrl?: string | null;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -56,6 +62,8 @@ export function GarmentDialog({
           <GarmentForm
             key={editing?.garment ?? "new"}
             editing={editing ?? null}
+            storeSizeGuide={storeSizeGuide}
+            sizeGuideUrl={sizeGuideUrl}
             onDone={onClose}
           />
         )}
@@ -66,9 +74,13 @@ export function GarmentDialog({
 
 function GarmentForm({
   editing,
+  storeSizeGuide,
+  sizeGuideUrl,
   onDone,
 }: {
   editing: GarmentDraft | null;
+  storeSizeGuide: string | null;
+  sizeGuideUrl: string | null;
   onDone: () => void;
 }) {
   const lists = useAdminAttributes();
@@ -93,10 +105,26 @@ function GarmentForm({
   const [fill, setFill] = useState("");
   const [priceFill, setPriceFill] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [chart, setChart] = useState(sizeGuideUrl);
+  const [chartTouched, setChartTouched] = useState(false);
+  const [chartBusy, setChartBusy] = useState(false);
+
+  // The garments query can finish after Edit is opened. Take the saved
+  // chart then, unless this form already picked or cleared one.
+  useEffect(() => {
+    if (!chartTouched) setChart(sizeGuideUrl);
+  }, [sizeGuideUrl, chartTouched]);
 
   const save = useAdminMutation({
     mutationFn: async (body: GarmentBody) => {
       const { data } = await adminSaveGarment({ body, throwOnError: true });
+      // The chart can only be saved once the garment's blanks exist.
+      if (chart !== sizeGuideUrl) {
+        await adminSetGarmentSizeGuide({
+          body: { garment: body.garment, size_guide_url: chart },
+          throwOnError: true,
+        });
+      }
       return data.data;
     },
     success: (blanks, b) => `${b.garment}: ${blanks.length} blanks saved`,
@@ -270,6 +298,30 @@ function GarmentForm({
           />
         </Labelled>
       )}
+
+      <SizeGuideUpload
+        compact
+        title="Size guide"
+        description="Shoppers see this chart on products printed on this garment. Leave it empty to use the store default. It saves with these items."
+        value={chart}
+        {...(editing
+          ? {
+              fallback: storeSizeGuide ?? sizeChart,
+              fallbackLabel: storeSizeGuide
+                ? "Using the store default"
+                : "Using the built-in chart",
+            }
+          : {})}
+        clearLabel="Use store default"
+        savedMessage="Chart added"
+        clearedMessage="Using the store default"
+        onBusyChange={setChartBusy}
+        onSave={async (url) => {
+          setChartTouched(true);
+          setChart(url);
+          return url;
+        }}
+      />
 
       {lists.data.length === 0 ? (
         <p className="rounded-panel bg-muted px-4 py-3 text-sm text-muted-foreground">
@@ -446,11 +498,14 @@ function GarmentForm({
           type="button"
           variant="outline"
           onClick={onDone}
-          disabled={save.isPending}
+          disabled={save.isPending || chartBusy}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending || combos.length === 0}>
+        <Button
+          type="submit"
+          disabled={save.isPending || chartBusy || combos.length === 0}
+        >
           {save.isPending ? "Saving…" : editing ? "Save changes" : "Add items"}
         </Button>
       </DialogFooter>

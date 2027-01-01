@@ -25,7 +25,8 @@ const SETTINGS_TIMEOUT_MS = 2000;
 
 /**
  * What an admin saved in Admin → Settings (the theme, font and corners, the
- * top banner's messages, the seller's details and the delivery price),
+ * top banner's messages, the seller's details, the delivery price and the
+ * default size chart),
  * through Next's data cache (expired on save). Null when the API can't
  * answer, so callers fall back and pages still render.
  */
@@ -148,4 +149,9 @@ export async function storeReferrals(): Promise<ReferralRule> {
 /** The admin's uploaded logo, or null for the built-in mark. */
 export async function storeLogo(): Promise<string | null> {
   return (await storeSettings())?.logo_url ?? null;
+}
+
+/** The store's default size chart, or null for the built-in one. */
+export async function storeSizeGuide(): Promise<string | null> {
+  return (await storeSettings())?.size_guide_url ?? null;
 }

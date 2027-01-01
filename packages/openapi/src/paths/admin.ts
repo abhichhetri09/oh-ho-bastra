@@ -532,6 +532,26 @@ export function registerAdminPaths() {
 
   operation({
     method: "put",
+    path: "/api/v1/admin/settings/size-guide",
+    operationId: "adminSetStoreSizeGuide",
+    tag: "Admin",
+    summary: "Change the store's default size chart",
+    description:
+      "Replaces the size chart shoppers see when a garment has none of its own, or null for the built-in oversized T-shirt chart.",
+    auth: "admin",
+    request: body(schemas.StoreSizeGuideBodySchema),
+    success: {
+      status: 200,
+      description: "Size guide updated",
+      schema: schemas.StoreSettingsResponseSchema,
+    },
+    errors: {
+      400: "Not an https URL (VALIDATION_FAILED)",
+    },
+  });
+
+  operation({
+    method: "put",
     path: "/api/v1/admin/settings/shipping",
     operationId: "adminSetShipping",
     tag: "Admin",

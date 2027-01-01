@@ -91,6 +91,49 @@ export function isAvailable(
   });
 }
 
+function isSizeName(name: string) {
+  return /^(sizes?)$/i.test(name.trim());
+}
+
+function isGarmentName(name: string) {
+  return /^garment$/i.test(name.trim());
+}
+
+/**
+ * Groups a shopper needs to pick. A garment with one value is not a choice:
+ * the same design can later be printed on a tee and a hoodie, and then the
+ * shopper picks which.
+ */
+export function shopperGroups(groups: OptionGroup[]): OptionGroup[] {
+  return groups.filter(
+    (group) => !isGarmentName(group.name) || group.values.length > 1,
+  );
+}
+
+/**
+ * A value is sold out when every matching variant has no stock. Size looks
+ * at the current colour (and garment). Colour and garment look across
+ * sizes, so Black stays for sale when only Black XS is gone.
+ */
+export function isSoldOut(
+  variants: StorefrontVariant[],
+  selection: Selection,
+  name: string,
+  value: string,
+): boolean {
+  const sizePick = isSizeName(name);
+  const matches = variants.filter((variant) => {
+    const options = selectionOf(variant);
+    if (options[name] !== value) return false;
+    return Object.entries(selection).every(([n, v]) => {
+      if (n === name) return true;
+      if (!sizePick && isSizeName(n)) return true;
+      return options[n] === v;
+    });
+  });
+  return matches.length > 0 && matches.every((variant) => variant.stock === 0);
+}
+
 /** One value of the option a quick add asks for, and the variant it adds. */
 export type QuickChoice = { value: string; variant: StorefrontVariant };
 

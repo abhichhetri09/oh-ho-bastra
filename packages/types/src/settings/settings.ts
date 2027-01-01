@@ -193,6 +193,12 @@ export const StoreSettingsSchema = z
       .url()
       .nullable()
       .describe("The store's uploaded logo; null shows the built-in mark."),
+    size_guide_url: z
+      .url()
+      .nullable()
+      .describe(
+        "The store's default size chart; null shows the built-in oversized T-shirt chart.",
+      ),
     updated_at: Timestamp,
   })
   .meta({ id: "StoreSettings", description: "Store-wide settings." });
@@ -230,6 +236,22 @@ export const StoreLogoBodySchema = z
     description: "Replaces the logo in the store's header.",
   });
 export type StoreLogoBody = z.infer<typeof StoreLogoBodySchema>;
+
+export const StoreSizeGuideBodySchema = z
+  .object({
+    size_guide_url: z
+      .url({ protocol: /^https$/, error: "Upload the size guide again" })
+      .max(500, "Upload the size guide again")
+      .nullish()
+      .describe(
+        "An uploaded image's https URL; null or left out goes back to the built-in chart.",
+      ),
+  })
+  .meta({
+    id: "StoreSizeGuideBody",
+    description: "Replaces the store's default size chart.",
+  });
+export type StoreSizeGuideBody = z.infer<typeof StoreSizeGuideBodySchema>;
 
 export const AnnouncementsBodySchema = z
   .object({

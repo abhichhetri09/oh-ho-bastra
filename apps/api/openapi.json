@@ -1156,6 +1156,14 @@
             ],
             "format": "uuid",
             "description": "The blank it is printed on: variants on one blank share its stock"
+          },
+          "size_guide_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "The garment's size chart; null or missing uses the store default."
           }
         },
         "required": [
@@ -3952,6 +3960,14 @@
             "format": "uri",
             "description": "The store's uploaded logo; null shows the built-in mark."
           },
+          "size_guide_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "The store's default size chart; null shows the built-in oversized T-shirt chart."
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time"
@@ -3971,6 +3987,7 @@
           "shipping",
           "referrals",
           "logo_url",
+          "size_guide_url",
           "updated_at"
         ],
         "description": "Store-wide settings."
@@ -6652,6 +6669,21 @@
         },
         "description": "Replaces the logo in the store's header."
       },
+      "StoreSizeGuideBody": {
+        "type": "object",
+        "properties": {
+          "size_guide_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "format": "uri",
+            "description": "An uploaded image's https URL; null or left out goes back to the built-in chart."
+          }
+        },
+        "description": "Replaces the store's default size chart."
+      },
       "ShippingBody": {
         "type": "object",
         "properties": {
@@ -7275,11 +7307,20 @@
           "blank_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "size_guide_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "This garment's size chart; null uses the store default."
           }
         },
         "required": [
           "garment",
-          "blank_count"
+          "blank_count",
+          "size_guide_url"
         ]
       },
       "GarmentResponse": {
@@ -7486,6 +7527,67 @@
           "stock"
         ],
         "description": "A garment and its options: one blank is made per combination, named \"Garment, Black, M\". Each colour and size can have its own purchased price; unit_cost is the price for any combination that does not name one. A blank already in this garment takes the count sent for it. A blank of that name that is not in the garment yet joins it and keeps its stock. counts sets the stock and price of each combination."
+      },
+      "GarmentSizeGuideResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "garment": {
+                "type": "string"
+              },
+              "size_guide_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            },
+            "required": [
+              "garment",
+              "size_guide_url"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "data"
+        ]
+      },
+      "GarmentSizeGuideBody": {
+        "type": "object",
+        "properties": {
+          "garment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "size_guide_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "format": "uri",
+            "description": "An uploaded image's https URL; null or left out uses the store default."
+          }
+        },
+        "required": [
+          "garment"
+        ],
+        "description": "Replaces one garment's size chart."
       },
       "BlankResponse": {
         "type": "object",
@@ -13486,7 +13588,7 @@
           "Settings"
         ],
         "summary": "Store settings",
-        "description": "Store-wide settings the storefront needs: its theme (with the headline font and corners the store uses in place of the theme's), the top banner's messages, the seller's business details and what delivery costs.",
+        "description": "Store-wide settings the storefront needs: its theme (with the headline font and corners the store uses in place of the theme's), the top banner's messages, the seller's business details, what delivery costs, and the default size chart.",
         "responses": {
           "200": {
             "description": "Settings fetched",
@@ -16267,6 +16369,83 @@
         }
       }
     },
+    "/api/v1/admin/settings/size-guide": {
+      "put": {
+        "operationId": "adminSetStoreSizeGuide",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change the store's default size chart",
+        "description": "Replaces the size chart shoppers see when a garment has none of its own, or null for the built-in oversized T-shirt chart.",
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreSizeGuideBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Size guide updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an https URL (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_SERVER_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/settings/shipping": {
       "put": {
         "operationId": "adminSetShipping",
@@ -17358,7 +17537,7 @@
           "Admin"
         ],
         "summary": "Garments",
-        "description": "The garments blanks belong to, with how many blanks each has.",
+        "description": "The garments blanks belong to, with how many blanks each has and its size chart.",
         "security": [
           {
             "accessTokenCookie": []
@@ -17462,6 +17641,93 @@
           },
           "403": {
             "description": "Not an admin (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_SERVER_ERROR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blanks/garments/size-guide": {
+      "put": {
+        "operationId": "adminSetGarmentSizeGuide",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change a garment's size chart",
+        "description": "Replaces this garment's size chart with an uploaded image's URL, or null to use the store default.",
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GarmentSizeGuideBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Size guide updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarmentSizeGuideResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No blanks for this garment (GARMENT_NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {

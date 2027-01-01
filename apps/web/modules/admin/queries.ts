@@ -121,7 +121,7 @@ export function useAdminBlanks() {
   });
 }
 
-/** The garments blanks belong to, for making variants from one. */
+/** The garments blanks belong to, with each one's size chart. */
 export function useAdminGarments() {
   return useQuery({
     queryKey: adminKeys.garments(),

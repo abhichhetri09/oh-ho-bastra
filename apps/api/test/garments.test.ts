@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createBlank, createProduct } from "../src/db/gen";
 import { makeVariant, setupCheckoutApp } from "./checkout-helpers";
-import { cookieFor, makeUser } from "./helpers";
+import { cookieFor, makeUser, signIn } from "./helpers";
 
 const { http, db, cfg } = setupCheckoutApp();
 
@@ -78,7 +78,11 @@ describe("garments", () => {
     const list = await http()
       .get("/api/v1/admin/blanks/garments")
       .set("Cookie", admin);
-    expect(list.body.data).toContainEqual({ garment, blank_count: 6 });
+    expect(list.body.data).toContainEqual({
+      garment,
+      blank_count: 6,
+      size_guide_url: null,
+    });
   });
 
   it("starts each colour and size with its own purchased price", async () => {
@@ -419,5 +423,80 @@ describe("generate variants", () => {
     });
     expect(res.status).toBe(404);
     expect(res.body.code).toBe("GARMENT_NOT_FOUND");
+  });
+});
+
+describe("PUT /admin/blanks/garments/size-guide", () => {
+  const url = "https://images.test/tee-chart.png";
+  const put = (body: unknown, cookie = admin) =>
+    http()
+      .put("/api/v1/admin/blanks/garments/size-guide")
+      .set("Cookie", cookie)
+      .send(body as object);
+
+  it("saves a garment chart, and the product page sees it", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    await saveGarment(garmentBody(garment));
+    const product = await printProduct();
+    await generate(product.id, { garment, selling_price: 2500 });
+
+    const res = await put({ garment, size_guide_url: url });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      message: "Size guide updated",
+      data: { garment, size_guide_url: url },
+    });
+
+    const list = await http()
+      .get("/api/v1/admin/blanks/garments")
+      .set("Cookie", admin);
+    expect(list.body.data).toContainEqual({
+      garment,
+      blank_count: 6,
+      size_guide_url: url,
+    });
+
+    const page = await http().get(`/api/v1/products/${product.slug}`);
+    expect(page.status).toBe(200);
+    for (const variant of page.body.data.variants) {
+      expect(variant.size_guide_url).toBe(url);
+    }
+  });
+
+  it("goes back to the store default with null", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    await saveGarment(garmentBody(garment));
+    await put({ garment, size_guide_url: url });
+    const res = await put({ garment, size_guide_url: null });
+    expect(res.status).toBe(200);
+    expect(res.body.data.size_guide_url).toBeNull();
+  });
+
+  it("404s a garment with no blanks", async () => {
+    const res = await put({
+      garment: "Nope",
+      size_guide_url: url,
+    });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe("GARMENT_NOT_FOUND");
+  });
+
+  it("refuses anything but an https URL", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    await saveGarment(garmentBody(garment));
+    for (const size_guide_url of ["http://example.com/a.png", "not a url", 5]) {
+      const res = await put({ garment, size_guide_url });
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].field).toBe("size_guide_url");
+    }
+  });
+
+  it("is for admins only", async () => {
+    const garment = `Tee ${randomUUID().slice(0, 6)}`;
+    await saveGarment(garmentBody(garment));
+    const { cookie } = await signIn(db, cfg);
+    expect((await put({ garment, size_guide_url: url }, cookie)).status).toBe(
+      403,
+    );
   });
 });

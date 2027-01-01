@@ -27,9 +27,11 @@ import { compareOptionValues } from "@/modules/catalog/lib/option-order";
 import {
   findVariant,
   isAvailable,
+  isSoldOut,
   optionGroups,
   pickOption,
   quickAddPlan,
+  shopperGroups,
 } from "@/modules/catalog/lib/variants";
 
 describe("money", () => {
@@ -261,11 +263,12 @@ describe("category tree", () => {
 const variant = (
   id: string,
   options: Record<string, string>,
+  stock = 1,
 ): StorefrontVariant => ({
   id,
   product_id: "p",
   sku: null,
-  stock: 1,
+  stock,
   images: [],
   selling_price: 100,
   offer_price: null,
@@ -316,6 +319,42 @@ describe("variants", () => {
     const sel = { color: "Blue", size: "M" };
     expect(isAvailable(variants, sel, "size", "L")).toBe(false);
     expect(isAvailable(variants, sel, "color", "Red")).toBe(true);
+  });
+
+  test("sold out looks at remaining sizes, not only the current one", () => {
+    const stocked = [
+      variant("1", { color: "Black", size: "XS" }, 0),
+      variant("2", { color: "Black", size: "S" }, 4),
+      variant("3", { color: "Grey", size: "XS" }, 5),
+      variant("4", { color: "Grey", size: "S" }, 0),
+    ];
+    const sel = { color: "Black", size: "XS" };
+    expect(isSoldOut(stocked, sel, "size", "XS")).toBe(true);
+    expect(isSoldOut(stocked, sel, "size", "S")).toBe(false);
+    expect(isSoldOut(stocked, sel, "color", "Black")).toBe(false);
+    expect(isSoldOut(stocked, sel, "color", "Grey")).toBe(false);
+    expect(
+      isSoldOut(
+        stocked.map((v) =>
+          v.options.some((o) => o.value === "Black") ? { ...v, stock: 0 } : v,
+        ),
+        sel,
+        "color",
+        "Black",
+      ),
+    ).toBe(true);
+  });
+
+  test("hides a garment with only one value", () => {
+    const groups = optionGroups([
+      variant("1", { color: "Black", Garment: "Tshirt", size: "XS" }),
+    ]);
+    expect(shopperGroups(groups).map((g) => g.name)).toEqual(["color", "size"]);
+    const two = optionGroups([
+      variant("1", { color: "Black", Garment: "Tshirt", size: "XS" }),
+      variant("2", { color: "Black", Garment: "Hoodie", size: "XS" }),
+    ]);
+    expect(shopperGroups(two).map((g) => g.name)).toContain("Garment");
   });
 });
 

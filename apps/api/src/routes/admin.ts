@@ -4,6 +4,7 @@ import {
   AddAdminBodySchema,
   AnnouncementsBodySchema,
   StoreLogoBodySchema,
+  StoreSizeGuideBodySchema,
   BusinessDetailsBodySchema,
   OrderEditBodySchema,
   OrderTrackingBodySchema,
@@ -76,6 +77,7 @@ import {
   updateReferralRule,
   updateShippingRule,
   updateStoreLogo,
+  updateStoreSizeGuide,
   updateStoreAppearance,
 } from "../db/gen";
 import type { Order, User } from "../db/gen";
@@ -723,6 +725,23 @@ export function adminRoutes(api: Group, deps: Deps) {
       200,
       "Logo updated",
       storeSettings(must(await updateStoreLogo(db, body.logo_url ?? null))),
+    );
+  });
+
+  /**
+   * SetStoreSizeGuide replaces the default size chart shoppers see when a
+   * garment has none of its own, or (null) goes back to the built-in chart.
+   */
+  admin.put("/settings/size-guide", async (req, res) => {
+    const body = parseBody(StoreSizeGuideBodySchema, req, res);
+    if (body === null) return;
+    ok(
+      res,
+      200,
+      "Size guide updated",
+      storeSettings(
+        must(await updateStoreSizeGuide(db, body.size_guide_url ?? null)),
+      ),
     );
   });
 

@@ -296,7 +296,15 @@ SELECT
     ) AS options,
     -- variants on one blank share its stock (the page counts the bag's
     -- lines on it together)
-    (SELECT pv.blank_id FROM product_variants pv WHERE pv.id = sv.id) AS blank_id
+    (SELECT pv.blank_id FROM product_variants pv WHERE pv.id = sv.id) AS blank_id,
+    -- the garment's own chart; null uses the store default
+    (
+        SELECT g.size_guide_url
+        FROM product_variants pv
+        JOIN blanks b ON b.id = pv.blank_id
+        JOIN garments g ON lower(g.name) = lower(b.garment)
+        WHERE pv.id = sv.id
+    ) AS size_guide_url
 FROM storefront_variants sv
 JOIN products p ON p.id = sv.product_id
 WHERE p.slug = $1

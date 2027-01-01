@@ -34,7 +34,7 @@ export function registerBlankPaths() {
     tag,
     summary: "Garments",
     description:
-      "The garments blanks belong to, with how many blanks each has.",
+      "The garments blanks belong to, with how many blanks each has and its size chart.",
     auth: "admin",
     success: {
       status: 200,
@@ -59,6 +59,27 @@ export function registerBlankPaths() {
       schema: schemas.GarmentResponseSchema,
     },
     errors: { 400: "Invalid body (VALIDATION_FAILED)" },
+  });
+
+  operation({
+    method: "put",
+    path: `${base}/garments/size-guide`,
+    operationId: "adminSetGarmentSizeGuide",
+    tag,
+    summary: "Change a garment's size chart",
+    description:
+      "Replaces this garment's size chart with an uploaded image's URL, or null to use the store default.",
+    auth: "admin",
+    request: body(schemas.GarmentSizeGuideBodySchema),
+    success: {
+      status: 200,
+      description: "Size guide updated",
+      schema: schemas.GarmentSizeGuideResponseSchema,
+    },
+    errors: {
+      400: "Invalid body (VALIDATION_FAILED)",
+      404: "No blanks for this garment (GARMENT_NOT_FOUND)",
+    },
   });
 
   operation({

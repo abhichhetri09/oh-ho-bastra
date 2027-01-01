@@ -27,7 +27,12 @@ import { WishlistButton } from "@/modules/wishlist/components/wishlist-button";
 import { useShippingRule } from "@/providers/shipping-provider";
 import { catalogKeys } from "../keys";
 import { fetchProductVariants } from "../queries";
-import { optionGroups, pickOption, selectionOf } from "../lib/variants";
+import {
+  optionGroups,
+  pickOption,
+  selectionOf,
+  shopperGroups,
+} from "../lib/variants";
 import { Price } from "./price";
 import { ProductGallery } from "./product-gallery";
 import { SizeChart } from "./size-chart";
@@ -52,12 +57,14 @@ export function ProductView({
   initialVariantId,
   categoryName,
   breadcrumbs,
+  defaultSizeGuideUrl = null,
 }: {
   product: ProductDetail;
   variants: StorefrontVariant[];
   initialVariantId: string;
   categoryName?: string;
   breadcrumbs?: React.ReactNode;
+  defaultSizeGuideUrl?: string | null;
 }) {
   const [variantId, setVariantId] = useState(initialVariantId);
   // The server's copy can be a minute old (and isn't refreshed when an order
@@ -98,6 +105,7 @@ export function ProductView({
     )
     .reduce((sum, l) => sum + l.quantity, 0);
   const groups = optionGroups(variants);
+  const choices = shopperGroups(groups);
   // The size guide shows wherever there's a size to pick.
   const hasSizes = groups.some((g) => g.name.toLowerCase() === "size");
   const preview = productPreview(product, variant);
@@ -171,17 +179,21 @@ export function ProductView({
           </div>
         </div>
 
-        {(groups.length > 0 || hasSizes) && (
+        {(choices.length > 0 || hasSizes) && (
           <div className="space-y-4">
-            {groups.length > 0 && (
+            {choices.length > 0 && (
               <VariantSelector
-                groups={groups}
+                groups={choices}
                 variants={variants}
                 selection={selection}
                 onChoose={choose}
               />
             )}
-            {hasSizes && <SizeChart />}
+            {hasSizes && (
+              <SizeChart
+                image={variant?.size_guide_url ?? defaultSizeGuideUrl}
+              />
+            )}
           </div>
         )}
 

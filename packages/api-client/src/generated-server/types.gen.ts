@@ -388,6 +388,10 @@ export type StorefrontVariant = {
      * The blank it is printed on: variants on one blank share its stock
      */
     blank_id?: string | null;
+    /**
+     * The garment's size chart; null or missing uses the store default.
+     */
+    size_guide_url?: string | null;
 };
 
 export type VariantOption = {
@@ -1396,6 +1400,10 @@ export type StoreSettings = {
      * The store's uploaded logo; null shows the built-in mark.
      */
     logo_url: string | null;
+    /**
+     * The store's default size chart; null shows the built-in oversized T-shirt chart.
+     */
+    size_guide_url: string | null;
     updated_at: string;
 };
 
@@ -2346,6 +2354,16 @@ export type StoreLogoBody = {
 };
 
 /**
+ * Replaces the store's default size chart.
+ */
+export type StoreSizeGuideBody = {
+    /**
+     * An uploaded image's https URL; null or left out goes back to the built-in chart.
+     */
+    size_guide_url?: string | null;
+};
+
+/**
  * Replaces what delivery costs: the flat price, and the subtotal (after any discount code) or item count from which orders ship free.
  */
 export type ShippingBody = {
@@ -2594,6 +2612,10 @@ export type GarmentListResponse = {
 export type Garment = {
     garment: string;
     blank_count: number;
+    /**
+     * This garment's size chart; null uses the store default.
+     */
+    size_guide_url: string | null;
 };
 
 export type GarmentResponse = {
@@ -2672,6 +2694,26 @@ export type GarmentBody = {
          */
         unit_cost?: number;
     }>;
+};
+
+export type GarmentSizeGuideResponse = {
+    success: true;
+    message: string;
+    data: {
+        garment: string;
+        size_guide_url: string | null;
+    };
+};
+
+/**
+ * Replaces one garment's size chart.
+ */
+export type GarmentSizeGuideBody = {
+    garment: string;
+    /**
+     * An uploaded image's https URL; null or left out uses the store default.
+     */
+    size_guide_url?: string | null;
 };
 
 export type BlankResponse = {
@@ -6795,6 +6837,43 @@ export type AdminSetStoreLogoResponses = {
 
 export type AdminSetStoreLogoResponse = AdminSetStoreLogoResponses[keyof AdminSetStoreLogoResponses];
 
+export type AdminSetStoreSizeGuideData = {
+    body: StoreSizeGuideBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/size-guide';
+};
+
+export type AdminSetStoreSizeGuideErrors = {
+    /**
+     * Not an https URL (VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminSetStoreSizeGuideError = AdminSetStoreSizeGuideErrors[keyof AdminSetStoreSizeGuideErrors];
+
+export type AdminSetStoreSizeGuideResponses = {
+    /**
+     * Size guide updated
+     */
+    200: StoreSettingsResponse;
+};
+
+export type AdminSetStoreSizeGuideResponse = AdminSetStoreSizeGuideResponses[keyof AdminSetStoreSizeGuideResponses];
+
 export type AdminSetShippingData = {
     body: ShippingBody;
     path?: never;
@@ -7372,6 +7451,47 @@ export type AdminSaveGarmentResponses = {
 };
 
 export type AdminSaveGarmentResponse = AdminSaveGarmentResponses[keyof AdminSaveGarmentResponses];
+
+export type AdminSetGarmentSizeGuideData = {
+    body: GarmentSizeGuideBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blanks/garments/size-guide';
+};
+
+export type AdminSetGarmentSizeGuideErrors = {
+    /**
+     * Invalid body (VALIDATION_FAILED)
+     */
+    400: ApiError;
+    /**
+     * Missing or invalid access token (MISSING_ACCESS_TOKEN, INVALID_ACCESS_TOKEN, INVALID_TOKEN_CLAIMS)
+     */
+    401: ApiError;
+    /**
+     * Not an admin (FORBIDDEN)
+     */
+    403: ApiError;
+    /**
+     * No blanks for this garment (GARMENT_NOT_FOUND)
+     */
+    404: ApiError;
+    /**
+     * Unexpected server error (INTERNAL_SERVER_ERROR)
+     */
+    500: ApiError;
+};
+
+export type AdminSetGarmentSizeGuideError = AdminSetGarmentSizeGuideErrors[keyof AdminSetGarmentSizeGuideErrors];
+
+export type AdminSetGarmentSizeGuideResponses = {
+    /**
+     * Size guide updated
+     */
+    200: GarmentSizeGuideResponse;
+};
+
+export type AdminSetGarmentSizeGuideResponse = AdminSetGarmentSizeGuideResponses[keyof AdminSetGarmentSizeGuideResponses];
 
 export type AdminDeleteBlankData = {
     body?: never;

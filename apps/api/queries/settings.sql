@@ -1,7 +1,7 @@
 -- name: GetStoreSettings :one
 SELECT theme, heading_font, corners, announcements, announcements_enabled,
        business_name, business_id, business_address, business_email, business_phone,
-       shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+       shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
        referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
        referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
        credit_max_percent, credit_expiry_months, updated_at
@@ -16,7 +16,7 @@ SET theme = sqlc.arg(theme),
 WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
-          shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -29,7 +29,7 @@ SET announcements = sqlc.arg(announcements)::TEXT[],
 WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
-          shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -45,7 +45,7 @@ SET business_name = sqlc.arg(business_name),
 WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
-          shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -59,7 +59,7 @@ SET shipping_flat = sqlc.arg(shipping_flat),
 WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
-          shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -71,7 +71,19 @@ SET logo_url = sqlc.narg(logo_url),
 WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
-          shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
+          referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
+          referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
+          credit_max_percent, credit_expiry_months, updated_at;
+
+-- name: UpdateStoreSizeGuide :one
+UPDATE store_settings
+SET size_guide_url = sqlc.narg(size_guide_url),
+    updated_at = now()
+WHERE id
+RETURNING theme, heading_font, corners, announcements, announcements_enabled,
+          business_name, business_id, business_address, business_email, business_phone,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;
@@ -92,7 +104,7 @@ SET referrals_enabled = sqlc.arg(referrals_enabled),
 WHERE id
 RETURNING theme, heading_font, corners, announcements, announcements_enabled,
           business_name, business_id, business_address, business_email, business_phone,
-          shipping_flat, free_shipping_from, free_shipping_items, logo_url,
+          shipping_flat, free_shipping_from, free_shipping_items, logo_url, size_guide_url,
           referrals_enabled, referral_friend_kind, referral_friend_value, referral_friend_min,
           referral_reward, referral_pay_after_days, referral_custom_prints, referral_monthly_cap,
           credit_max_percent, credit_expiry_months, updated_at;

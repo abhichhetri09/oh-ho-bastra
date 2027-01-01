@@ -275,6 +275,7 @@ export interface StoreSetting {
   referral_monthly_cap: number | null;
   credit_max_percent: number;
   credit_expiry_months: number | null;
+  size_guide_url: string | null;
 }
 
 export interface EmailOutbox {
@@ -451,4 +452,11 @@ export interface BlankPurchase {
   quantity: number;
   unit_cost: number;
   created_at: Date;
+}
+
+export interface Garment {
+  name: string;
+  size_guide_url: string | null;
+  created_at: Date;
+  updated_at: Date;
 }

@@ -12,7 +12,7 @@ import {
 import { metaDescription } from "@/lib/seo/text";
 import { site } from "@/lib/site";
 import { siteUrl } from "@/lib/site-url";
-import { storeShipping } from "@/lib/theme-server";
+import { storeShipping, storeSizeGuide } from "@/lib/theme-server";
 import { getCategories, getProductPage } from "@/modules/catalog/api";
 import { Breadcrumbs } from "@/modules/catalog/components/breadcrumbs";
 import { ProductRail } from "@/modules/catalog/components/product-rail";
@@ -46,10 +46,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
     params,
     searchParams,
   ]);
-  const [page, categories, shipping] = await Promise.all([
+  const [page, categories, shipping, sizeGuide] = await Promise.all([
     getProductPage(slug),
     getCategories(),
     storeShipping(),
+    storeSizeGuide(),
   ]);
   if (!page) notFound();
 
@@ -89,6 +90,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           breadcrumbs={
             path.length > 0 ? <Breadcrumbs path={path} /> : undefined
           }
+          defaultSizeGuideUrl={sizeGuide}
         />
       </div>
 

@@ -138,16 +138,27 @@ The top of the page shows **Total pieces** (every piece ever added), **Remaining
 
 **Catalog → Blank stock** is the inventory view. It shows pieces in stock, pieces sold, pieces received, items under 4, shelf value, and spend. Each garment lists every colour and size with those counts, including the purchased price. Sold counts paid orders, after refunds that put stock back.
 
+### Size guides
+
+**Catalog → Blanks** holds the size charts shoppers open from a product page.
+
+At the top, **Default size guide** is the chart used when a garment has none of its own. Leave it empty to keep the built-in oversized T-shirt chart. Upload a JPEG, PNG, WebP, or AVIF. **Replace chart** changes it. **Use built-in chart** goes back to the built-in one.
+
+Set a garment’s **Size guide** in **New items**, in **Edit**, or by opening the garment. A tee and a hoodie of the same size are different charts. Leave a garment empty to use the store default. **Use store default** clears a garment chart. In **New items** or **Edit**, the chart saves with the other changes.
+
+A product shows **Size guide** only when it has a size to pick. The chart follows the selected garment. A missing chart never stops a sale.
+
 ### Add a garment
 
 Use this when the piece comes in several colours or sizes.
 
 1. Choose **New items**.
 2. Name it, for example Classic tee.
-3. Tick every colour and size you keep. **Select all** ticks a whole list.
-4. Under **Purchased price and stock**, enter what one piece of each colour and size costs you. This is not the product's selling price. Black can be €8.00 and White €11.00. **Use price for all** fills every box with the same price first, then you can change the ones that differ.
-5. Enter the count for each colour and size. Black can be 5, White 3, and Green 10. **Use count for all** fills every box with the same number first, then you can change the ones that differ. An empty box is 0.
-6. Save. The admin creates one blank for each colour and size, with the count you entered.
+3. Optionally upload a **Size guide** for this garment. Leave it empty to use the store default.
+4. Tick every colour and size you keep. **Select all** ticks a whole list.
+5. Under **Purchased price and stock**, enter what one piece of each colour and size costs you. This is not the product's selling price. Black can be €8.00 and White €11.00. **Use price for all** fills every box with the same price first, then you can change the ones that differ.
+6. Enter the count for each colour and size. Black can be 5, White 3, and Green 10. **Use count for all** fills every box with the same number first, then you can change the ones that differ. An empty box is 0.
+7. Save. The admin creates one blank for each colour and size, with the count you entered.
 
 To add a colour or size later, or to change counts and purchased prices, open the garment and choose **Edit**. Set **How many** and the purchased price for each colour and size, including the ones already there, then save. A higher count is a new purchase. Spend uses each item's purchased price.
 

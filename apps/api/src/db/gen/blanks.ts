@@ -231,15 +231,51 @@ export async function listGarmentBlanks(db: Queryable, garment: string): Promise
   return rows as ListGarmentBlanksRow[];
 }
 
-// The garments, with how many blanks each has.
-export const listGarmentsSql = "SELECT min(garment)::text AS garment, COUNT(*)::int AS blank_count\nFROM blanks\nWHERE garment IS NOT NULL\nGROUP BY lower(garment)\nORDER BY lower(min(garment))";
+// The garments, with how many blanks each has and its size chart.
+export const listGarmentsSql = "SELECT min(b.garment)::text AS garment,\n       COUNT(*)::int AS blank_count,\n       g.size_guide_url\nFROM blanks b\nLEFT JOIN garments g ON lower(g.name) = lower(b.garment)\nWHERE b.garment IS NOT NULL\nGROUP BY lower(b.garment), g.size_guide_url\nORDER BY lower(min(b.garment))";
 
 export interface ListGarmentsRow {
   garment: string;
   blank_count: number;
+  size_guide_url: string | null;
 }
 
 export async function listGarments(db: Queryable): Promise<ListGarmentsRow[]> {
   const { rows } = await db.query(listGarmentsSql, []);
   return rows as ListGarmentsRow[];
+}
+
+// A garment row, so a size chart can be saved before or after its blanks.
+export const ensureGarmentSql = "INSERT INTO garments (name)\nSELECT $1\nWHERE NOT EXISTS (\n    SELECT 1 FROM garments WHERE lower(name) = lower($1)\n)";
+
+export async function ensureGarment(db: Queryable, name: string): Promise<void> {
+  await db.query(ensureGarmentSql, [name]);
+}
+
+export const setGarmentSizeGuideSql = "UPDATE garments\nSET size_guide_url = $1,\n    updated_at = now()\nWHERE lower(name) = lower($2)\nRETURNING name, size_guide_url";
+
+export interface SetGarmentSizeGuideParams {
+  size_guide_url: string | null;
+  garment: string;
+}
+
+export interface SetGarmentSizeGuideRow {
+  name: string;
+  size_guide_url: string | null;
+}
+
+export async function setGarmentSizeGuide(db: Queryable, p: SetGarmentSizeGuideParams): Promise<SetGarmentSizeGuideRow | null> {
+  const { rows } = await db.query(setGarmentSizeGuideSql, [p["size_guide_url"], p["garment"]]);
+  return (rows[0] as SetGarmentSizeGuideRow | undefined) ?? null;
+}
+
+export const garmentExistsSql = "SELECT EXISTS (\n    SELECT 1 FROM blanks WHERE lower(garment) = lower($1)\n)::bool AS present";
+
+export interface GarmentExistsRow {
+  present: boolean;
+}
+
+export async function garmentExists(db: Queryable, garment: string): Promise<GarmentExistsRow | null> {
+  const { rows } = await db.query(garmentExistsSql, [garment]);
+  return (rows[0] as GarmentExistsRow | undefined) ?? null;
 }

@@ -47,9 +47,15 @@ import { formatPrice, fromCents, toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useAdminMutation } from "../hooks/use-admin-mutation";
 import { adminKeys } from "../keys";
-import { useAdminAttributes, useAdminBlanks } from "../queries";
+import {
+  useAdminAttributes,
+  useAdminBlanks,
+  useAdminGarments,
+} from "../queries";
 import { BlanksGuide } from "./blanks-guide";
 import { GarmentDialog, Labelled, type GarmentDraft } from "./garment-form";
+import { GarmentSizeGuide } from "./garment-size-guide";
+import { StoreSizeGuideSettings } from "./store-size-guide-settings";
 
 /** Stock moves every variant on the blank, so all their views refetch. */
 const touched = [
@@ -178,11 +184,15 @@ function sortBlanks(
  */
 export function BlanksManager({
   initialLow = false,
+  storeSizeGuide = null,
 }: {
   initialLow?: boolean;
+  storeSizeGuide?: string | null;
 }) {
   const blanks = useAdminBlanks();
+  const garments = useAdminGarments();
   const lists = useAdminAttributes();
+  const [storeChart, setStoreChart] = useState(storeSizeGuide);
   const [query, setQuery] = useState("");
   const [lowOnly, setLowOnly] = useState(initialLow);
   const [sort, setSort] = useState<BlankSort>("size-color");
@@ -212,6 +222,13 @@ export function BlanksManager({
       for (const v of list.values) if (v.hex) map.set(v.value, v.hex);
     return map;
   }, [lists.data]);
+
+  const charts = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const g of garments.data ?? [])
+      map.set(g.garment.toLowerCase(), g.size_guide_url);
+    return map;
+  }, [garments.data]);
 
   const groups = useMemo(() => {
     const map = new Map<string, Group>();
@@ -325,6 +342,7 @@ export function BlanksManager({
   return (
     <div className="space-y-6">
       <BlanksGuide />
+      <StoreSizeGuideSettings initial={storeChart} onSaved={setStoreChart} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <MagnifyingGlassIcon
@@ -440,6 +458,12 @@ export function BlanksManager({
               key={group.key}
               group={group}
               swatches={swatches}
+              sizeGuideUrl={
+                group.garment
+                  ? (charts.get(group.garment.toLowerCase()) ?? null)
+                  : null
+              }
+              storeSizeGuide={storeChart}
               // Searching opens every match.
               expanded={q !== "" || open.has(group.key)}
               onToggle={() => toggle(group.key)}
@@ -457,6 +481,10 @@ export function BlanksManager({
       <GarmentDialog
         open={newGarment || editing !== null}
         editing={editing}
+        storeSizeGuide={storeChart}
+        sizeGuideUrl={
+          editing ? (charts.get(editing.garment.toLowerCase()) ?? null) : null
+        }
         onClose={() => {
           setNewGarment(false);
           setEditing(null);
@@ -506,6 +534,8 @@ function shelfValue(blank: AdminBlank) {
 function GarmentCard({
   group,
   swatches,
+  sizeGuideUrl,
+  storeSizeGuide,
   expanded,
   onToggle,
   onEdit,
@@ -513,6 +543,8 @@ function GarmentCard({
 }: {
   group: Group;
   swatches: Map<string, string>;
+  sizeGuideUrl: string | null;
+  storeSizeGuide: string | null;
   expanded: boolean;
   onToggle: () => void;
   onEdit: () => void;
@@ -645,57 +677,70 @@ function GarmentCard({
       </div>
 
       {expanded && (
-        <div id={panel} className="overflow-x-auto border-t border-border">
-          <Table className="min-w-[56rem]">
-            <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40">
-                {columns.map((c, i) => (
+        <div id={panel}>
+          {group.garment && (
+            <GarmentSizeGuide
+              garment={group.garment}
+              value={sizeGuideUrl}
+              storeDefault={storeSizeGuide}
+            />
+          )}
+          <div className="overflow-x-auto border-t border-border">
+            <Table className="min-w-[56rem]">
+              <TableHeader>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  {columns.map((c, i) => (
+                    <TableHead
+                      key={c}
+                      className={cn("text-xs", i === 0 && "pl-5")}
+                    >
+                      {c}
+                    </TableHead>
+                  ))}
                   <TableHead
-                    key={c}
-                    className={cn("text-xs", i === 0 && "pl-5")}
+                    className={cn("text-xs", columns.length === 0 && "pl-5")}
                   >
-                    {c}
+                    Label
                   </TableHead>
+                  <TableHead className="text-right text-xs">
+                    Purchased
+                  </TableHead>
+                  <TableHead className="text-right text-xs">
+                    Used in products
+                  </TableHead>
+                  <TableHead className="text-right text-xs">
+                    Total purchased(pcs)
+                  </TableHead>
+                  <TableHead className="text-right text-xs">
+                    Total spent(€)
+                  </TableHead>
+                  <TableHead className="text-right text-xs">
+                    Remaining
+                  </TableHead>
+                  <TableHead className="text-right text-xs">
+                    Shelf value
+                  </TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {blanks.map((blank) => (
+                  <BlankRow
+                    key={blank.id}
+                    blank={blank}
+                    columns={columns}
+                    swatches={swatches}
+                    onDelete={() => onDelete(blank)}
+                  />
                 ))}
-                <TableHead
-                  className={cn("text-xs", columns.length === 0 && "pl-5")}
-                >
-                  Label
-                </TableHead>
-                <TableHead className="text-right text-xs">Purchased</TableHead>
-                <TableHead className="text-right text-xs">
-                  Used in products
-                </TableHead>
-                <TableHead className="text-right text-xs">
-                  Total purchased(pcs)
-                </TableHead>
-                <TableHead className="text-right text-xs">
-                  Total spent(€)
-                </TableHead>
-                <TableHead className="text-right text-xs">Remaining</TableHead>
-                <TableHead className="text-right text-xs">
-                  Shelf value
-                </TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {blanks.map((blank) => (
-                <BlankRow
-                  key={blank.id}
-                  blank={blank}
-                  columns={columns}
-                  swatches={swatches}
-                  onDelete={() => onDelete(blank)}
-                />
-              ))}
-            </TableBody>
-          </Table>
-          <p className="border-t border-border px-5 py-2.5 text-sm text-muted-foreground">
-            Click a label, purchased price or count to change it. Press Enter to
-            save, or Esc to undo. Spend is the purchased price of each item
-            times the pieces purchased.
-          </p>
+              </TableBody>
+            </Table>
+            <p className="border-t border-border px-5 py-2.5 text-sm text-muted-foreground">
+              Click a label, purchased price or count to change it. Press Enter
+              to save, or Esc to undo. Spend is the purchased price of each item
+              times the pieces purchased.
+            </p>
+          </div>
         </div>
       )}
     </li>

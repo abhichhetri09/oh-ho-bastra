@@ -3,16 +3,20 @@ import {
   BlankBodySchema,
   combinations,
   GarmentBodySchema,
+  GarmentSizeGuideBodySchema,
   type BlankBody,
 } from "@repo/types";
 import { noteBlankPurchase } from "../catalog-admin/blank-purchases";
 import {
   createBlank,
   deleteBlank,
+  ensureGarment,
+  garmentExists,
   getBlank,
   listBlanks,
   listGarmentBlanks,
   listGarments,
+  setGarmentSizeGuide,
   updateBlank,
   upsertGarmentBlank,
 } from "../db/gen";
@@ -97,6 +101,7 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
       (body.counts ?? []).map((c) => [c.values.join("|"), c]),
     );
     const blanks = await withTx(db, async (tx) => {
+      await ensureGarment(tx, body.garment);
       const out = [];
       // Blanks already in this garment can be recounted. A name match
       // that is not in the garment yet is adopted and keeps its count.
@@ -153,6 +158,33 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     ok(res, 201, "Garment saved", blanks);
   });
 
+  /**
+   * SetGarmentSizeGuide replaces this garment's size chart, or (null)
+   * goes back to the store default.
+   */
+  admin.put("/garments/size-guide", async (req, res) => {
+    const body = parseBody(GarmentSizeGuideBodySchema, req, res);
+    if (!body) return;
+    const exists = await garmentExists(db, body.garment);
+    if (!exists?.present) {
+      fail(res, 404, "GARMENT_NOT_FOUND", "Garment not found");
+      return;
+    }
+    await ensureGarment(db, body.garment);
+    const saved = await setGarmentSizeGuide(db, {
+      garment: body.garment,
+      size_guide_url: body.size_guide_url ?? null,
+    });
+    if (!saved) {
+      fail(res, 404, "GARMENT_NOT_FOUND", "Garment not found");
+      return;
+    }
+    ok(res, 200, "Size guide updated", {
+      garment: body.garment,
+      size_guide_url: saved.size_guide_url,
+    });
+  });
+
   admin.post("", async (req, res) => {
     const parsed = parseBody(BlankBodySchema, req, res);
     if (!parsed) return;
@@ -164,6 +196,7 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     if (!(await fitsGarment(body))) return optionsNeeded(res, body.garment);
     let created;
     try {
+      await ensureGarment(db, body.garment);
       created = await createBlank(db, { ...body, ...blankFields(body) });
     } catch (err) {
       if (pgCode(err) === UNIQUE_VIOLATION)
@@ -195,6 +228,7 @@ export function adminBlankRoutes(api: Group, deps: Deps) {
     let updated;
     try {
       updated = await withTx(db, async (tx) => {
+        if (body.garment) await ensureGarment(tx, body.garment);
         const row = await updateBlank(tx, {
           id,
           ...body,

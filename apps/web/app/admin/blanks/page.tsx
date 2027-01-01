@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { storeSizeGuide } from "@/lib/theme-server";
 import { BlanksManager } from "@/modules/admin/components/blanks-manager";
 import { AdminPageHeader } from "@/modules/admin/components/page-header";
 
@@ -13,6 +14,7 @@ export default async function AdminBlanksPage({
 }) {
   const stock = (await searchParams).stock;
   const low = (Array.isArray(stock) ? stock[0] : stock) === "low";
+  const sizeGuide = await storeSizeGuide();
   return (
     <>
       <AdminPageHeader
@@ -28,7 +30,7 @@ export default async function AdminBlanksPage({
           </Link>
         }
       />
-      <BlanksManager initialLow={low} />
+      <BlanksManager initialLow={low} storeSizeGuide={sizeGuide} />
     </>
   );
 }

@@ -931,6 +931,7 @@ describe("PUT /admin/settings", () => {
       "business_email",
       "business_phone",
       "logo_url",
+      "size_guide_url",
       "shipping",
       "referrals",
       "updated_at",
@@ -1176,6 +1177,7 @@ describe("PUT /admin/settings/announcements", () => {
           credit_expiry_months: null,
         },
         logo_url: null,
+        size_guide_url: null,
         updated_at: expect.any(String),
       },
     });
@@ -1404,6 +1406,52 @@ describe("PUT /admin/settings/logo", () => {
   it("is for admins only", async () => {
     const { cookie } = await signIn(db, cfg);
     expect((await put({ logo_url: url }, cookie)).status).toBe(403);
+  });
+});
+
+describe("PUT /admin/settings/size-guide", () => {
+  beforeEach(async () => {
+    await db.query(
+      "INSERT INTO store_settings DEFAULT VALUES ON CONFLICT DO NOTHING",
+    );
+  });
+
+  const url = "https://images.test/size-chart.png";
+  const put = (body: unknown, cookie = admin) =>
+    http()
+      .put("/api/v1/admin/settings/size-guide")
+      .set("Cookie", cookie)
+      .send(body as object);
+
+  it("saves the default chart, and the storefront sees it", async () => {
+    const res = await put({ size_guide_url: url });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      message: "Size guide updated",
+      data: { size_guide_url: url },
+    });
+    const settings = await http().get("/api/v1/settings");
+    expect(settings.body.data.size_guide_url).toBe(url);
+  });
+
+  it("goes back to the built-in chart with null", async () => {
+    await put({ size_guide_url: url });
+    const res = await put({ size_guide_url: null });
+    expect(res.status).toBe(200);
+    expect(res.body.data.size_guide_url).toBeNull();
+  });
+
+  it("refuses anything but an https URL", async () => {
+    for (const size_guide_url of ["http://example.com/a.png", "not a url", 5]) {
+      const res = await put({ size_guide_url });
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].field).toBe("size_guide_url");
+    }
+  });
+
+  it("is for admins only", async () => {
+    const { cookie } = await signIn(db, cfg);
+    expect((await put({ size_guide_url: url }, cookie)).status).toBe(403);
   });
 });
 

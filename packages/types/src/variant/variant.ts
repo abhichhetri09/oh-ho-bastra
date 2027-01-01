@@ -52,6 +52,13 @@ export const StorefrontVariantSchema = z
       .describe(
         "The blank it is printed on: variants on one blank share its stock",
       ),
+    size_guide_url: z
+      .url()
+      .nullable()
+      .optional()
+      .describe(
+        "The garment's size chart; null or missing uses the store default.",
+      ),
   })
   .meta({
     id: "StorefrontVariant",

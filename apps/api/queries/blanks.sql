@@ -178,9 +178,32 @@ WHERE lower(blanks.garment) = lower(@garment)
 ORDER BY created_at, lower(name);
 
 -- name: ListGarments :many
--- The garments, with how many blanks each has.
-SELECT min(garment)::text AS garment, COUNT(*)::int AS blank_count
-FROM blanks
-WHERE garment IS NOT NULL
-GROUP BY lower(garment)
-ORDER BY lower(min(garment));
+-- The garments, with how many blanks each has and its size chart.
+SELECT min(b.garment)::text AS garment,
+       COUNT(*)::int AS blank_count,
+       g.size_guide_url
+FROM blanks b
+LEFT JOIN garments g ON lower(g.name) = lower(b.garment)
+WHERE b.garment IS NOT NULL
+GROUP BY lower(b.garment), g.size_guide_url
+ORDER BY lower(min(b.garment));
+
+-- name: EnsureGarment :exec
+-- A garment row, so a size chart can be saved before or after its blanks.
+INSERT INTO garments (name)
+SELECT @name
+WHERE NOT EXISTS (
+    SELECT 1 FROM garments WHERE lower(name) = lower(@name)
+);
+
+-- name: SetGarmentSizeGuide :one
+UPDATE garments
+SET size_guide_url = sqlc.narg(size_guide_url),
+    updated_at = now()
+WHERE lower(name) = lower(@garment)
+RETURNING name, size_guide_url;
+
+-- name: GarmentExists :one
+SELECT EXISTS (
+    SELECT 1 FROM blanks WHERE lower(garment) = lower(@garment)
+)::bool AS present;

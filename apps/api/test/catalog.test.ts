@@ -776,6 +776,7 @@ describe("GET /products/:productSlug", () => {
         "created_at",
         "options",
         "blank_id",
+        "size_guide_url",
       ].sort(),
     );
     expect(variants[0]).toMatchObject({
@@ -872,6 +873,7 @@ describe("GET /settings", () => {
           credit_expiry_months: null,
         },
         logo_url: null,
+        size_guide_url: null,
         updated_at: expect.any(String),
       },
     });
